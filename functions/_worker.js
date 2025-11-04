@@ -17,11 +17,19 @@ export default {
     // 認証API
     if (url.pathname === '/api/auth' && request.method === 'POST') {
       try {
-        const { id, password } = await request.json();
+        const body = await request.json();
+        const { id, password } = body;
         
         // 環境変数から認証情報を取得
         const AUTH_ID = env.AUTH_ID;
         const AUTH_PASSWORD = env.AUTH_PASSWORD;
+        
+        // デバッグ用（本番では削除推奨）
+        console.log('Auth attempt:', { 
+          receivedId: id, 
+          envIdExists: !!AUTH_ID,
+          envPassExists: !!AUTH_PASSWORD 
+        });
         
         if (id === AUTH_ID && password === AUTH_PASSWORD) {
           // トークン生成（簡易版）
@@ -53,9 +61,10 @@ export default {
         });
         
       } catch (error) {
+        console.error('Auth error:', error);
         return new Response(JSON.stringify({ 
           success: false, 
-          message: 'Server error' 
+          message: 'Server error: ' + error.message 
         }), {
           status: 500,
           headers: { 
@@ -105,6 +114,9 @@ export default {
         const sites = [];
         let index = 1;
         
+        // デバッグ用
+        console.log('Loading sites, SITE_1_NAME:', env.SITE_1_NAME);
+        
         while (env[`SITE_${index}_NAME`]) {
           sites.push({
             name: env[`SITE_${index}_NAME`],
@@ -114,6 +126,8 @@ export default {
           });
           index++;
         }
+        
+        console.log('Total sites loaded:', sites.length);
         
         return new Response(JSON.stringify({ 
           success: true, 
@@ -126,9 +140,10 @@ export default {
         });
         
       } catch (error) {
+        console.error('Sites error:', error);
         return new Response(JSON.stringify({ 
           success: false, 
-          message: 'Invalid token' 
+          message: 'Invalid token: ' + error.message 
         }), {
           status: 401,
           headers: { 
@@ -140,6 +155,11 @@ export default {
     }
 
     // その他のリクエストは通常通り処理（静的ファイル）
-    return env.ASSETS.fetch(request);
+    try {
+      return env.ASSETS.fetch(request);
+    } catch (error) {
+      console.error('Asset fetch error:', error);
+      return new Response('Not found', { status: 404 });
+    }
   }
 };
