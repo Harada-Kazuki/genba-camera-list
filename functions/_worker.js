@@ -143,13 +143,3 @@ export default {
     return env.ASSETS.fetch(request);
   }
 };
-```
-
-このファイルを `functions/_worker.js` として保存してください。
-
-## 📝 設置場所
-```
-your-repo/
-├── index.html
-└── functions/
-    └── _worker.js  ← ここに配置
