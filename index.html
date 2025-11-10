@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>現場カメラリスト</title>
+    <title>現場カメラリスト - ACCESS TERMINAL</title>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&display=swap');
         
         * {
             margin: 0;
@@ -14,15 +14,16 @@
         }
         
         body {
-            font-family: 'M PLUS Rounded 1c', 'Segoe UI', sans-serif;
-            background: linear-gradient(0deg, #0ea5e9 0%, #06b6d4 50%, #8b5cf6 100%);
+            font-family: 'Orbitron', 'Courier New', monospace;
+            background: #0a0a0a;
+            color: #d4d4d4;
             min-height: 100vh;
             padding: 20px;
             position: relative;
             overflow-x: hidden;
         }
         
-        /* 背景アニメーション */
+        /* スキャンラインエフェクト */
         body::before {
             content: '';
             position: fixed;
@@ -30,24 +31,60 @@
             left: 0;
             width: 100%;
             height: 100%;
-            background: 
-                radial-gradient(circle at 20% 80%, rgba(255,255,255,0.1) 0%, transparent 50%),
-                radial-gradient(circle at 80% 20%, rgba(255,255,255,0.1) 0%, transparent 50%),
-                radial-gradient(circle at 40% 40%, rgba(139,92,246,0.1) 0%, transparent 50%);
-            animation: pulse 15s ease-in-out infinite;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.15),
+                rgba(0, 0, 0, 0.15) 1px,
+                transparent 1px,
+                transparent 2px
+            );
             pointer-events: none;
+            z-index: 9999;
+            animation: scanline 10s linear infinite;
         }
         
-        @keyframes pulse {
-            0%, 100% { opacity: 0.5; }
-            50% { opacity: 1; }
+        @keyframes scanline {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(10px); }
+        }
+        
+        /* グリッチエフェクト用 */
+        body::after {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(209, 213, 219, 0.02);
+            pointer-events: none;
+            z-index: 9998;
+            animation: glitch 8s infinite;
+        }
+        
+        @keyframes glitch {
+            0%, 90%, 100% { opacity: 0; }
+            91%, 94% { opacity: 1; transform: translate(2px, 2px); }
+            92%, 96% { opacity: 1; transform: translate(-2px, -2px); }
         }
         
         .container {
-            max-width: 900px;
+            max-width: 1200px;
             margin: 0 auto;
             position: relative;
             z-index: 1;
+        }
+        
+        /* ノイズ背景 */
+        .noise-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><filter id="noise"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="4" stitchTiles="stitch"/></filter><rect width="100" height="100" filter="url(%23noise)" opacity="0.05"/></svg>');
+            pointer-events: none;
+            opacity: 0.3;
         }
         
         /* ログイン画面 */
@@ -59,277 +96,305 @@
         }
         
         .login-box {
-            background: white;
+            background: rgba(20, 20, 20, 0.95);
+            border: 2px solid #d4d4d4;
             padding: 50px 40px;
-            border-radius: 30px;
-            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
-            max-width: 450px;
+            max-width: 500px;
             width: 100%;
-            transform: rotate(0deg);
-            animation: floatIn 0.6s ease-out;
+            position: relative;
+            box-shadow: 
+                0 0 30px rgba(212, 212, 212, 0.1),
+                inset 0 0 30px rgba(0, 0, 0, 0.5);
         }
         
-        @keyframes floatIn {
-            from {
-                opacity: 0;
-                transform: translateY(30px) rotate(0deg);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0) rotate(0deg);
-            }
+        .login-box::before {
+            content: '';
+            position: absolute;
+            top: -2px;
+            left: -2px;
+            right: -2px;
+            bottom: -2px;
+            background: linear-gradient(45deg, #d4d4d4, transparent, #d4d4d4);
+            z-index: -1;
+            opacity: 0.3;
+            animation: borderPulse 3s ease-in-out infinite;
         }
         
-        .login-box-inner {
-            transform: rotate(0deg);
+        @keyframes borderPulse {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 0.6; }
         }
         
-        .login-icon {
+        .terminal-header {
             text-align: center;
-            font-size: 64px;
-            margin-bottom: 20px;
-            animation: bounce 0s ease-in-out infinite;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #404040;
         }
         
-        @keyframes bounce {
-            0%, 100% { transform: translateY(0); }
-            50% { transform: translateY(-10px); }
+        .terminal-header::before {
+            content: '[ SYSTEM ACCESS ]';
+            display: block;
+            font-size: 12px;
+            color: #808080;
+            margin-bottom: 15px;
+            letter-spacing: 4px;
         }
         
         h1 {
-            color: #0ea5e9;
-            font-size: 32px;
-            font-weight: 800;
+            color: #d4d4d4;
+            font-size: 28px;
+            font-weight: 900;
             text-align: center;
             margin-bottom: 10px;
-            text-shadow: 2px 2px 0 rgba(0,0,0,0.1);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            text-shadow: 0 0 10px rgba(212, 212, 212, 0.5);
         }
         
         .subtitle {
-            color: #64748b;
+            color: #808080;
             text-align: center;
-            font-size: 16px;
+            font-size: 12px;
             margin-bottom: 30px;
-            font-weight: 500;
+            letter-spacing: 2px;
+            text-transform: uppercase;
         }
         
         .input-group {
-            margin-bottom: 20px;
+            margin-bottom: 25px;
+            position: relative;
         }
         
         label {
             display: block;
-            color: #475569;
-            margin-bottom: 8px;
-            font-weight: 700;
-            font-size: 14px;
+            color: #808080;
+            margin-bottom: 10px;
+            font-weight: 500;
+            font-size: 11px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+        
+        label::before {
+            content: '> ';
+            color: #d4d4d4;
         }
         
         input[type="text"],
         input[type="password"],
         input[type="search"] {
             width: 100%;
-            padding: 16px 20px;
-            border: 3px solid #e2e8f0;
-            border-radius: 15px;
-            font-size: 16px;
-            font-weight: 500;
+            padding: 15px 20px;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid #404040;
+            color: #d4d4d4;
+            font-size: 14px;
+            font-weight: 400;
+            font-family: 'Orbitron', monospace;
             transition: all 0.3s;
-            font-family: 'M PLUS Rounded 1c', sans-serif;
+            letter-spacing: 1px;
         }
         
         input:focus {
             outline: none;
-            border-color: #0ea5e9;
-            box-shadow: 0 0 0 4px rgba(14,165,233,0.1);
-            transform: translateY(-2px);
+            border-color: #d4d4d4;
+            box-shadow: 
+                0 0 10px rgba(212, 212, 212, 0.2),
+                inset 0 0 10px rgba(212, 212, 212, 0.05);
+            background: rgba(0, 0, 0, 0.7);
+        }
+        
+        input::placeholder {
+            color: #404040;
+            letter-spacing: 1px;
         }
         
         .btn {
             width: 100%;
             padding: 18px;
-            background: linear-gradient(0deg, #f59e0b 0%, #ef4444 100%);
-            color: white;
+            background: #d4d4d4;
+            color: #0a0a0a;
             border: none;
-            border-radius: 20px;
-            font-size: 18px;
-            font-weight: 800;
+            font-size: 14px;
+            font-weight: 700;
             cursor: pointer;
             transition: all 0.3s;
-            box-shadow: 0 8px 0 #dc2626, 0 12px 20px rgba(239,68,68,0.4);
-            font-family: 'M PLUS Rounded 1c', sans-serif;
+            font-family: 'Orbitron', monospace;
             position: relative;
+            letter-spacing: 3px;
+            text-transform: uppercase;
             overflow: hidden;
         }
         
         .btn::before {
             content: '';
             position: absolute;
-            top: 50%;
-            left: 50%;
-            width: 0;
-            height: 0;
-            border-radius: 50%;
-            background: rgba(255,255,255,0.3);
-            transform: translate(-50%, -50%);
-            transition: width 0.6s, height 0.6s;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            transition: left 0.5s;
         }
         
         .btn:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 12px 0 #dc2626, 0 16px 30px rgba(239,68,68,0.5);
+            box-shadow: 0 0 20px rgba(212, 212, 212, 0.5);
+            transform: translateY(-2px);
         }
         
         .btn:hover::before {
-            width: 300px;
-            height: 300px;
+            left: 100%;
         }
         
         .btn:active {
-            transform: translateY(4px);
-            box-shadow: 0 4px 0 #dc2626, 0 6px 10px rgba(239,68,68,0.4);
+            transform: translateY(0);
         }
         
         .btn:disabled {
-            opacity: 0.6;
+            opacity: 0.5;
             cursor: not-allowed;
-            transform: none;
         }
         
         .error {
-            background: #fee2e2;
+            background: rgba(220, 38, 38, 0.1);
+            border: 1px solid #dc2626;
             color: #dc2626;
-            padding: 12px 16px;
-            border-radius: 12px;
-            font-size: 14px;
-            font-weight: 700;
-            margin-top: 15px;
+            padding: 15px;
+            font-size: 11px;
+            font-weight: 500;
+            margin-top: 20px;
             text-align: center;
             display: none;
-            border: 2px solid #fecaca;
+            letter-spacing: 1px;
+            text-transform: uppercase;
         }
         
         .error.show {
             display: block;
-            animation: shake 0.5s;
+            animation: errorGlitch 0.3s;
         }
         
-        @keyframes shake {
+        @keyframes errorGlitch {
             0%, 100% { transform: translateX(0); }
-            25% { transform: translateX(-10px); }
-            75% { transform: translateX(10px); }
+            20% { transform: translateX(-5px); }
+            40% { transform: translateX(5px); }
+            60% { transform: translateX(-5px); }
+            80% { transform: translateX(5px); }
         }
         
         .loading {
             display: none;
             text-align: center;
-            margin-top: 15px;
-            color: #0ea5e9;
-            font-size: 16px;
-            font-weight: 700;
+            margin-top: 20px;
+            color: #d4d4d4;
+            font-size: 11px;
+            font-weight: 500;
+            letter-spacing: 2px;
+            text-transform: uppercase;
         }
         
         .loading.show {
             display: block;
+            animation: blink 1s infinite;
+        }
+        
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
         }
         
         /* サイト一覧画面 */
         .sites-view {
             display: none;
-            animation: fadeIn 0.5s ease-out;
-        }
-        
-        @keyframes fadeIn {
-            from { opacity: 0; }
-            to { opacity: 1; }
         }
         
         .header {
-            background: white;
+            background: rgba(20, 20, 20, 0.95);
+            border: 1px solid #404040;
             padding: 25px 30px;
-            border-radius: 25px;
-            margin-bottom: 25px;
-            box-shadow: 0 8px 30px rgba(0,0,0,0.15);
+            margin-bottom: 30px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            transform: rotate(0deg);
+            position: relative;
         }
         
-        .header-inner {
-            transform: rotate(0deg);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            width: 100%;
+        .header::before {
+            content: '[ DATABASE ACCESS ]';
+            position: absolute;
+            top: -12px;
+            left: 20px;
+            background: #0a0a0a;
+            padding: 0 10px;
+            font-size: 10px;
+            color: #808080;
+            letter-spacing: 2px;
         }
         
         .header h1 {
-            font-size: 28px;
+            font-size: 20px;
             margin: 0;
-            background: linear-gradient(0deg, #0ea5e9, #8b5cf6);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
+            letter-spacing: 3px;
         }
         
         .logout-btn {
             padding: 12px 24px;
-            background: linear-gradient(0deg, #64748b, #475569);
-            color: white;
-            border: none;
-            border-radius: 15px;
-            font-size: 16px;
-            font-weight: 700;
+            background: transparent;
+            color: #d4d4d4;
+            border: 1px solid #404040;
+            font-size: 11px;
+            font-weight: 500;
             cursor: pointer;
             transition: all 0.3s;
-            box-shadow: 0 4px 0 #334155;
-            font-family: 'M PLUS Rounded 1c', sans-serif;
+            font-family: 'Orbitron', monospace;
+            letter-spacing: 2px;
+            text-transform: uppercase;
         }
         
         .logout-btn:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 0 #334155;
-        }
-        
-        .logout-btn:active {
-            transform: translateY(2px);
-            box-shadow: 0 2px 0 #334155;
+            border-color: #d4d4d4;
+            box-shadow: 0 0 10px rgba(212, 212, 212, 0.3);
+            background: rgba(212, 212, 212, 0.05);
         }
         
         .search-box {
-            margin-bottom: 25px;
-            transform: rotate(0deg);
+            margin-bottom: 30px;
+            position: relative;
+        }
+        
+        .search-box::before {
+            content: 'SEARCH';
+            position: absolute;
+            top: -12px;
+            left: 20px;
+            background: #0a0a0a;
+            padding: 0 10px;
+            font-size: 10px;
+            color: #808080;
+            letter-spacing: 2px;
         }
         
         .search-box input {
-            background: white;
-            box-shadow: 0 8px 30px rgba(0,0,0,0.15);
-            border: 3px solid #e2e8f0;
+            background: rgba(20, 20, 20, 0.95);
+            border: 1px solid #404040;
             padding: 18px 24px;
-            font-size: 18px;
-        }
-        
-        .search-box input::placeholder {
-            color: #94a3b8;
+            font-size: 14px;
         }
         
         .sites-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-            gap: 20px;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 25px;
         }
         
         .site-card {
-            background: white;
-            padding: 25px;
-            border-radius: 25px;
-            box-shadow: 0 8px 30px rgba(0,0,0,0.15);
+            background: rgba(20, 20, 20, 0.95);
+            border: 1px solid #404040;
+            padding: 0;
             transition: all 0.3s;
-            cursor: pointer;
             position: relative;
             overflow: hidden;
-            border: 4px solid transparent;
         }
         
         .site-card::before {
@@ -337,154 +402,177 @@
             position: absolute;
             top: 0;
             left: 0;
-            right: 0;
-            height: 6px;
-            background: linear-gradient(0deg, #f59e0b, #ef4444, #ec4899, #8b5cf6, #0ea5e9);
-            background-size: 200% 100%;
-            animation: gradientMove 3s linear infinite;
-        }
-        
-        @keyframes gradientMove {
-            0% { background-position: 0% 0; }
-            100% { background-position: 200% 0; }
+            width: 4px;
+            height: 100%;
+            background: #d4d4d4;
+            opacity: 0;
+            transition: opacity 0.3s;
         }
         
         .site-card:hover {
-            transform: translateY(-8px) rotate(0deg);
-            box-shadow: 0 15px 40px rgba(0,0,0,0.25);
-            border-color: #0ea5e9;
+            border-color: #d4d4d4;
+            box-shadow: 0 0 20px rgba(212, 212, 212, 0.1);
+            transform: translateX(5px);
+        }
+        
+        .site-card:hover::before {
+            opacity: 1;
+        }
+        
+        .site-header {
+            background: rgba(0, 0, 0, 0.5);
+            padding: 15px 20px;
+            border-bottom: 1px solid #404040;
         }
         
         .site-name {
-            font-size: 20px;
-            font-weight: 800;
-            color: #0f172a;
-            margin-bottom: 15px;
-            padding-top: 10px;
+            font-size: 16px;
+            font-weight: 700;
+            color: #d4d4d4;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+        
+        .site-body {
+            padding: 20px;
         }
         
         .site-info {
             display: flex;
             flex-direction: column;
-            gap: 10px;
-            margin-bottom: 15px;
+            gap: 15px;
+            margin-bottom: 20px;
         }
         
         .info-item {
-            display: flex;
+            display: grid;
+            grid-template-columns: 80px 1fr auto;
             align-items: center;
-            gap: 8px;
-            background: #f1f5f9;
-            padding: 10px 14px;
-            border-radius: 12px;
-            font-size: 14px;
-            font-weight: 500;
+            gap: 15px;
+            padding: 12px 15px;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid #2a2a2a;
+            font-size: 12px;
         }
         
         .info-label {
-            color: #64748b;
-            font-weight: 700;
-            min-width: 60px;
+            color: #808080;
+            font-weight: 500;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+        
+        .info-label::before {
+            content: '> ';
         }
         
         .info-value {
-            color: #0f172a;
-            flex: 1;
+            color: #d4d4d4;
             word-break: break-all;
+            font-weight: 400;
+            letter-spacing: 1px;
         }
         
         .copy-btn {
-            background: #0ea5e9;
-            border: none;
-            color: white;
+            background: transparent;
+            border: 1px solid #404040;
+            color: #d4d4d4;
             cursor: pointer;
-            padding: 6px 10px;
-            border-radius: 8px;
-            font-size: 16px;
-            transition: all 0.2s;
-            box-shadow: 0 2px 0 #0284c7;
+            padding: 6px 12px;
+            font-size: 10px;
+            transition: all 0.3s;
+            font-family: 'Orbitron', monospace;
+            letter-spacing: 1px;
         }
         
         .copy-btn:hover {
-            transform: scale(1.1);
-            box-shadow: 0 4px 0 #0284c7;
-        }
-        
-        .copy-btn:active {
-            transform: scale(0.95) translateY(2px);
-            box-shadow: 0 1px 0 #0284c7;
+            border-color: #d4d4d4;
+            box-shadow: 0 0 10px rgba(212, 212, 212, 0.3);
         }
         
         .open-link {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            background: linear-gradient(0deg, #10b981, #059669);
-            color: white;
+            display: block;
+            text-align: center;
+            background: #d4d4d4;
+            color: #0a0a0a;
             text-decoration: none;
             font-weight: 700;
-            font-size: 16px;
-            padding: 14px 20px;
-            border-radius: 15px;
+            font-size: 12px;
+            padding: 15px 20px;
             transition: all 0.3s;
-            box-shadow: 0 4px 0 #047857;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .open-link::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(0,0,0,0.2), transparent);
+            transition: left 0.5s;
         }
         
         .open-link:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 0 #047857;
+            box-shadow: 0 0 20px rgba(212, 212, 212, 0.5);
         }
         
-        .open-link:active {
-            transform: translateY(2px);
-            box-shadow: 0 2px 0 #047857;
+        .open-link:hover::before {
+            left: 100%;
         }
         
         .no-results {
             text-align: center;
             padding: 60px 40px;
-            background: white;
-            border-radius: 25px;
-            color: #64748b;
-            font-size: 18px;
-            font-weight: 700;
-            box-shadow: 0 8px 30px rgba(0,0,0,0.15);
+            background: rgba(20, 20, 20, 0.95);
+            border: 1px solid #404040;
+            color: #808080;
+            font-size: 14px;
+            font-weight: 500;
+            letter-spacing: 2px;
+            text-transform: uppercase;
         }
         
         .no-results::before {
-            content: '😢';
+            content: '[ NO DATA FOUND ]';
             display: block;
-            font-size: 64px;
-            margin-bottom: 15px;
+            margin-bottom: 20px;
+            font-size: 20px;
+            color: #404040;
         }
         
         .toast {
             position: fixed;
             bottom: 40px;
-            left: 50%;
-            transform: translateX(-50%) translateY(150px);
-            background: linear-gradient(0deg, #10b981, #059669);
-            color: white;
-            padding: 16px 32px;
-            border-radius: 20px;
-            box-shadow: 0 8px 30px rgba(16,185,129,0.4);
-            font-weight: 700;
-            font-size: 18px;
+            right: 40px;
+            background: rgba(20, 20, 20, 0.98);
+            border: 1px solid #d4d4d4;
+            color: #d4d4d4;
+            padding: 15px 25px;
+            font-weight: 500;
+            font-size: 11px;
             opacity: 0;
-            transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            transition: all 0.3s;
             z-index: 1000;
-            border: 3px solid white;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            box-shadow: 0 0 20px rgba(212, 212, 212, 0.3);
         }
         
         .toast.show {
             opacity: 1;
-            transform: translateX(-50%) translateY(0);
         }
         
         .toast::before {
-            content: '✨';
-            margin-right: 8px;
+            content: '[ ';
+        }
+        
+        .toast::after {
+            content: ' ]';
         }
         
         @media (max-width: 768px) {
@@ -497,16 +585,13 @@
             }
             
             h1 {
-                font-size: 28px;
+                font-size: 24px;
             }
             
             .header {
                 flex-direction: column;
                 gap: 15px;
-            }
-            
-            .header h1 {
-                font-size: 24px;
+                align-items: stretch;
             }
             
             .sites-grid {
@@ -514,61 +599,66 @@
             }
             
             .site-card:hover {
-                transform: translateY(-8px);
+                transform: translateX(0);
+            }
+            
+            .toast {
+                right: 20px;
+                bottom: 20px;
+                left: 20px;
+                text-align: center;
             }
         }
     </style>
 </head>
 <body>
+    <div class="noise-bg"></div>
     <div class="container">
         <!-- ログイン画面 -->
         <div class="login-view" id="loginView">
             <div class="login-box">
-                <div class="login-box-inner">
-                    <div class="login-icon">🔒</div>
-                    <h1>現場カメラリスト</h1>
-                    <p class="subtitle">IDとパスワードを入力してください</p>
-                    
-                    <form id="loginForm">
-                        <div class="input-group">
-                            <label for="loginId">ID</label>
-                            <input type="text" id="loginId" placeholder="IDを入力してください" required>
-                        </div>
-                        <div class="input-group">
-                            <label for="loginPassword">パスワード</label>
-                            <input type="password" id="loginPassword" placeholder="パスワードを入力してください" required>
-                        </div>
-                        <button type="submit" class="btn" id="loginBtn">
-                            <span>ログイン</span>
-                        </button>
-                        <p class="loading" id="loginLoading">認証中...</p>
-                        <p class="error" id="loginError">IDまたはパスワードが違います</p>
-                    </form>
+                <div class="terminal-header">
+                    <h1>CAMERA ACCESS</h1>
                 </div>
+                <p class="subtitle">Authentication Required</p>
+                
+                <form id="loginForm">
+                    <div class="input-group">
+                        <label for="loginId">User ID</label>
+                        <input type="text" id="loginId" placeholder="ENTER USER ID" required>
+                    </div>
+                    <div class="input-group">
+                        <label for="loginPassword">Password</label>
+                        <input type="password" id="loginPassword" placeholder="ENTER PASSWORD" required>
+                    </div>
+                    <button type="submit" class="btn" id="loginBtn">
+                        <span>ACCESS</span>
+                    </button>
+                    <p class="loading" id="loginLoading">AUTHENTICATING...</p>
+                    <p class="error" id="loginError">Authentication Failed</p>
+                </form>
             </div>
         </div>
 
         <!-- サイト一覧画面 -->
         <div class="sites-view" id="sitesView">
             <div class="header">
-                <div class="header-inner">
-                    <h1>📹 現場カメラ一覧</h1>
-                    <button class="logout-btn" id="logoutBtn">ログアウト</button>
-                </div>
+                <h1>CAMERA DATABASE</h1>
+                <button class="logout-btn" id="logoutBtn">LOGOUT</button>
             </div>
             
             <div class="search-box">
-                <input type="search" id="searchInput" placeholder="🔍 現場名で検索...">
+                <input type="search" id="searchInput" placeholder="SEARCH LOCATION...">
             </div>
 
             <div class="sites-grid" id="sitesContainer"></div>
             <div class="no-results" id="noResults" style="display: none;">
-                検索結果が見つかりませんでした
+                NO MATCHING RECORDS
             </div>
         </div>
     </div>
 
-    <div class="toast" id="toast">コピーしました</div>
+    <div class="toast" id="toast">COPIED TO CLIPBOARD</div>
 
     <script>
         let allSites = [];
@@ -622,7 +712,7 @@
                     document.getElementById('loginPassword').value = '';
                 }
             } catch (error) {
-                errorElement.textContent = 'エラーが発生しました';
+                errorElement.textContent = 'SYSTEM ERROR';
                 errorElement.classList.add('show');
             } finally {
                 loadingElement.classList.remove('show');
@@ -670,28 +760,32 @@
             noResults.style.display = 'none';
             container.innerHTML = sites.map(site => `
                 <div class="site-card">
-                    <div class="site-name">${site.name}</div>
-                    <div class="site-info">
-                        ${site.id ? `
-                        <div class="info-item">
-                            <span class="info-label">🆔 ID</span>
-                            <span class="info-value">${site.id}</span>
-                            <button class="copy-btn" onclick="copyToClipboard('${site.id}')" title="コピー">📋</button>
+                    <div class="site-header">
+                        <div class="site-name">${site.name}</div>
+                    </div>
+                    <div class="site-body">
+                        <div class="site-info">
+                            ${site.id ? `
+                            <div class="info-item">
+                                <span class="info-label">ID</span>
+                                <span class="info-value">${site.id}</span>
+                                <button class="copy-btn" onclick="copyToClipboard('${site.id}')">COPY</button>
+                            </div>
+                            ` : ''}
+                            ${site.password ? `
+                            <div class="info-item">
+                                <span class="info-label">PASS</span>
+                                <span class="info-value">${site.password}</span>
+                                <button class="copy-btn" onclick="copyToClipboard('${site.password}')">COPY</button>
+                            </div>
+                            ` : ''}
                         </div>
-                        ` : ''}
-                        ${site.password ? `
-                        <div class="info-item">
-                            <span class="info-label">🔑 Pass</span>
-                            <span class="info-value">${site.password}</span>
-                            <button class="copy-btn" onclick="copyToClipboard('${site.password}')" title="コピー">📋</button>
-                        </div>
+                        ${site.url ? `
+                        <a href="${site.url}" target="_blank" class="open-link">
+                            ACCESS LINK
+                        </a>
                         ` : ''}
                     </div>
-                    ${site.url ? `
-                    <a href="${site.url}" target="_blank" class="open-link">
-                        リンクを開く
-                    </a>
-                    ` : ''}
                 </div>
             `).join('');
         }
