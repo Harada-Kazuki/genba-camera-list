@@ -87,7 +87,9 @@ export default {
             name: env[`SITE_${index}_NAME`],
             id: env[`SITE_${index}_ID`] || '',
             password: env[`SITE_${index}_PASSWORD`] || '',
-            url: env[`SITE_${index}_URL`] || ''
+            url: env[`SITE_${index}_URL`] || '',
+            lat: parseFloat(env[`SITE_${index}_LAT`]) || null,
+            lng: parseFloat(env[`SITE_${index}_LNG`]) || null
           });
           index++;
         }
