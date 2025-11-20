@@ -135,8 +135,8 @@ function initMap() {
         map.remove();
     }
 
-    // 名古屋駅を中心に地図を初期化（デフォルト位置）
-    map = L.map('mapContainer').setView([35.162364, 136.933205], 12);
+    // 東京を中心に地図を初期化（より近いズームレベル）
+    map = L.map('mapContainer').setView([35.6762, 139.6503], 15);
 
     // OpenStreetMap タイル
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -193,10 +193,12 @@ function initMap() {
         }
     });
 
-    // マーカーがある場合、それらを表示範囲に収める
+    // マーカーがある場合、それらを表示範囲に収める（より近くで表示）
     if (markers.length > 0) {
         const group = L.featureGroup(markers.map(m => m.marker));
-        map.fitBounds(group.getBounds().pad(0.1));
+        map.fitBounds(group.getBounds().pad(0.2), {
+            maxZoom: 16  // 最大ズームレベルを16に制限（より近く表示）
+        });
     }
 }
 
@@ -284,5 +286,4 @@ function showSitesView() {
             showLoginView();
         }
     }
-
 })();
