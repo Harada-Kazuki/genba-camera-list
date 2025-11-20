@@ -136,7 +136,7 @@ function initMap() {
     }
 
     // 川口組を中心に地図を初期化
-    map = L.map('mapContainer').setView([35.1624038, 136.9331657], 13);
+    map = L.map('mapContainer').setView([35.1624038, 136.9331657], 7);
 
     // OpenStreetMap タイル
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -279,5 +279,6 @@ function showSitesView() {
         }
     }
 })();
+
 
 
