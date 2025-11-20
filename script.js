@@ -136,7 +136,7 @@ function initMap() {
     }
 
     // 川口組を中心に地図を初期化
-    map = L.map('mapContainer').setView([35.1624038, 136.9331657], 10);
+    map = L.map('mapContainer').setView([35.1624038, 136.9331657], 9);
 
     // OpenStreetMap タイル
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -152,7 +152,7 @@ function initMap() {
             const marker = L.marker([site.lat, site.lng], {
                 icon: L.divIcon({
                     className: 'custom-marker',
-                    html: '<div class="camera-marker">📹</div>',
+                    html: '<div class="camera-marker">▼</div>',
                     iconSize: [40, 40],
                     iconAnchor: [20, 20]
                 })
@@ -279,6 +279,7 @@ function showSitesView() {
         }
     }
 })();
+
 
 
 
