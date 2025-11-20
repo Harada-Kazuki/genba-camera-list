@@ -432,6 +432,7 @@ input::placeholder {
 #mapContainer {
     height: 600px;
     background: rgba(20, 20, 20, 0.95);
+    border: 1px solid #404040;
     position: relative;
 }
 
@@ -785,4 +786,3 @@ input::placeholder {
         text-align: center;
     }
 }
-
