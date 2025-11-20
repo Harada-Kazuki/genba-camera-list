@@ -152,7 +152,7 @@ function initMap() {
             const marker = L.marker([site.lat, site.lng], {
                 icon: L.divIcon({
                     className: 'custom-marker',
-                    html: '<div class="camera-marker">📹
+                    html: '<div class="camera-marker">📹</div>',
                     iconSize: [40, 40],
                     iconAnchor: [20, 20]
                 })
@@ -279,6 +279,7 @@ function showSitesView() {
         }
     }
 })();
+
 
 
 
