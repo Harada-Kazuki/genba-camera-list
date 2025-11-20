@@ -135,8 +135,8 @@ function initMap() {
         map.remove();
     }
 
-    // 東京を中心に地図を初期化（デフォルト位置）
-    map = L.map('mapContainer').setView([35.6762, 139.6503], 12);
+    // 名古屋駅を中心に地図を初期化（デフォルト位置）
+    map = L.map('mapContainer').setView([35.162364, 136.933205], 12);
 
     // OpenStreetMap タイル
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -284,4 +284,5 @@ function showSitesView() {
             showLoginView();
         }
     }
+
 })();
