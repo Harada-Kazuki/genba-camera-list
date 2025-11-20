@@ -9,7 +9,7 @@
 body {
     font-family: 'Orbitron', 'Courier New', monospace;
     background: #0a0a0a;
-    color: #d4d4d4;
+    color: #e8e8e8;
     min-height: 100vh;
     padding: 20px;
     position: relative;
@@ -431,7 +431,7 @@ input::placeholder {
 /* 地図 */
 #mapContainer {
     height: 600px;
-    background: rgba(20, 20, 20, 1);
+    background: rgba(20, 20, 20, 0.95);
     border: 1px solid #404040;
     position: relative;
 }
@@ -785,5 +785,4 @@ input::placeholder {
         left: 20px;
         text-align: center;
     }
-
 }
