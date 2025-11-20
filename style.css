@@ -431,7 +431,7 @@ input::placeholder {
 /* 地図 */
 #mapContainer {
     height: 600px;
-    background: rgba(20, 20, 20, 0.95);
+    background: rgba(20, 20, 20, 1);
     border: 1px solid #404040;
     position: relative;
 }
@@ -785,4 +785,5 @@ input::placeholder {
         left: 20px;
         text-align: center;
     }
+
 }
