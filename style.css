@@ -32,7 +32,7 @@ body::before {
         transparent 2px
     );
     pointer-events: none;
-    z-index: 9999;
+    z-index: 0;
     animation: scanline 10s linear infinite;
 }
 
@@ -786,3 +786,4 @@ input::placeholder {
         text-align: center;
     }
 }
+
