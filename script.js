@@ -135,8 +135,8 @@ function initMap() {
         map.remove();
     }
 
-    // 東京を中心に地図を初期化（より近いズームレベル）
-    map = L.map('mapContainer').setView([35.6762, 139.6503], 13);
+    // 川口組を中心に地図を初期化
+    map = L.map('mapContainer').setView([35.1624038, 136.9331657], 13);
 
     // OpenStreetMap タイル
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -192,14 +192,6 @@ function initMap() {
             markers.push({ marker, site });
         }
     });
-
-    // マーカーがある場合、それらを表示範囲に収める（より近くで表示）
-    if (markers.length > 0) {
-        const group = L.featureGroup(markers.map(m => m.marker));
-        map.fitBounds(group.getBounds().pad(0.2), {
-            maxZoom: 16  // 最大ズームレベルを16に制限（より近く表示）
-        });
-    }
 }
 
 function copyToClipboard(text) {
@@ -287,4 +279,5 @@ function showSitesView() {
         }
     }
 })();
+
 
