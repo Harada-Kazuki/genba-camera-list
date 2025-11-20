@@ -136,7 +136,7 @@ function initMap() {
     }
 
     // 東京を中心に地図を初期化（より近いズームレベル）
-    map = L.map('mapContainer').setView([35.6762, 139.6503], 15);
+    map = L.map('mapContainer').setView([35.6762, 139.6503], 13);
 
     // OpenStreetMap タイル
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -287,3 +287,4 @@ function showSitesView() {
         }
     }
 })();
+
