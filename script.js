@@ -177,11 +177,10 @@ function initMap() {
                         ` : ''}
                     </div>
                     ${site.url ? `
-                    ${site.url ? `
                     <a href="viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}" class="popup-btn">
                         OPEN CAMERA
                     </a>
-                        ` : ''}
+                    ` : ''}
                 </div>
             `;
 
@@ -280,12 +279,3 @@ function showSitesView() {
         }
     }
 })();
-
-
-
-
-
-
-
-
-
