@@ -78,15 +78,19 @@ export default {
         let index = 1;
         
         while (env[`SITE_${index}_NAME`]) {
+          const wsUrl = env[`SITE_${index}_WS_URL`] || '';
+          const url = env[`SITE_${index}_URL`] || '';
+          const isSafie = wsUrl.includes('safie.link') || url.includes('safie.link');
+          
           sites.push({
             name: env[`SITE_${index}_NAME`],
             id: env[`SITE_${index}_ID`] || '',
             password: env[`SITE_${index}_PASSWORD`] || '',
-            url: env[`SITE_${index}_URL`] || '',
+            url: url,
+            wsUrl: wsUrl,
             lat: parseFloat(env[`SITE_${index}_LAT`]) || null,
             lng: parseFloat(env[`SITE_${index}_LNG`]) || null,
-            // Safieカメラかどうかを判定
-            isSafie: (env[`SITE_${index}_URL`] || '').includes('safie.link')
+            isSafie: isSafie
           });
           index++;
         }
@@ -214,112 +218,6 @@ export default {
         return new Response(imageResponse.body, {
           headers: {
             'Content-Type': imageResponse.headers.get('Content-Type') || 'image/jpeg',
-            'Cache-Control': 'no-store, no-cache, must-revalidate',
-            'Pragma': 'no-cache',
-            'Expires': '0'
-          }
-        });
-        
-      } catch (e) {
-        return new Response(JSON.stringify({
-          error: 'Internal server error',
-          message: e.message,
-          stack: e.stack
-        }), { 
-          status: 500,
-          headers: { 'Content-Type': 'application/json' }
-        });
-      }
-    }
-
-    // Safieカメラスクリーンショット取得API
-    if (url.pathname === '/api/camera/safie-screenshot' && request.method === 'GET') {
-      try {
-        const authHeader = request.headers.get('Authorization');
-        if (!authHeader || !authHeader.startsWith('Bearer ')) {
-          return new Response(JSON.stringify({ 
-            success: false,
-            error: 'No authorization header'
-          }), {
-            status: 401,
-            headers: { 'Content-Type': 'application/json' }
-          });
-        }
-        
-        const token = authHeader.substring(7);
-        const decoded = JSON.parse(atob(token));
-        
-        if (decoded.exp < Date.now()) {
-          return new Response(JSON.stringify({ 
-            success: false,
-            error: 'Token expired'
-          }), {
-            status: 401,
-            headers: { 'Content-Type': 'application/json' }
-          });
-        }
-        
-        const cameraId = url.searchParams.get('id');
-        if (!cameraId) {
-          return new Response(JSON.stringify({
-            error: 'Camera ID required'
-          }), { 
-            status: 400,
-            headers: { 'Content-Type': 'application/json' }
-          });
-        }
-
-        // スクリーンショットサービスのURLを環境変数から取得
-        const screenshotServiceUrl = env.SCREENSHOT_SERVICE_URL;
-        if (!screenshotServiceUrl) {
-          return new Response(JSON.stringify({
-            error: 'Screenshot service not configured',
-            message: 'SCREENSHOT_SERVICE_URL environment variable not set'
-          }), { 
-            status: 503,
-            headers: { 'Content-Type': 'application/json' }
-          });
-        }
-
-        // スクリーンショットサービスにリクエスト
-        let screenshotResponse;
-        try {
-          // カメラIDからサイトIDを特定（例: camera_2 -> SITE_2）
-          const siteId = cameraId.replace('camera_', 'SITE_');
-          const screenshotUrl = `${screenshotServiceUrl}/api/screenshot/${siteId}`;
-          
-          screenshotResponse = await fetch(screenshotUrl, {
-            headers: {
-              'User-Agent': 'Cloudflare-Worker'
-            }
-          });
-        } catch (fetchError) {
-          return new Response(JSON.stringify({
-            error: 'Failed to connect to screenshot service',
-            message: fetchError.message
-          }), { 
-            status: 502,
-            headers: { 'Content-Type': 'application/json' }
-          });
-        }
-        
-        if (!screenshotResponse.ok) {
-          const errorText = await screenshotResponse.text();
-          return new Response(JSON.stringify({
-            error: 'Screenshot service returned error',
-            status: screenshotResponse.status,
-            statusText: screenshotResponse.statusText,
-            body: errorText
-          }), { 
-            status: 502,
-            headers: { 'Content-Type': 'application/json' }
-          });
-        }
-        
-        // スクリーンショット画像をそのまま返す
-        return new Response(screenshotResponse.body, {
-          headers: {
-            'Content-Type': 'image/jpeg',
             'Cache-Control': 'no-store, no-cache, must-revalidate',
             'Pragma': 'no-cache',
             'Expires': '0'
