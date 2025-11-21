@@ -409,6 +409,7 @@
         const urlParams = new URLSearchParams(window.location.search);
         const cameraName = urlParams.get('name');
         const cameraUrl = urlParams.get('url');
+        const wsUrl = urlParams.get('wsUrl');
         const cameraId = urlParams.get('cameraId');
 
         const cameraNameElement = document.getElementById('cameraName');
@@ -429,18 +430,24 @@
             cameraNameElement.textContent = decodeURIComponent(cameraName);
         }
 
+        // WebSocket URLが設定されている場合は自動入力
+        if (wsUrl && wsUrl !== 'undefined') {
+            wsUrlInput.value = decodeURIComponent(wsUrl);
+            // WebSocket URLがあれば説明を非表示にして自動接続の準備
+            infoMessage.style.display = 'none';
+            connectBtn.textContent = 'AUTO CONNECT';
+            statusText.textContent = 'READY TO CONNECT';
+        }
+
         if (cameraUrl && cameraUrl !== 'undefined') {
             const decodedUrl = decodeURIComponent(cameraUrl);
             openSafieBtn.href = decodedUrl;
-            
-            // URLからWebSocketのエンドポイントを推測
-            // 例: https://app.safie.link/viewer/xxxxx -> wss://live-xxx.safie.link/live/v1/xxxxx/webrtc
-            // これは推測なので、実際のURLは手動入力が必要
-            if (cameraId) {
-                cameraIdInput.value = cameraId;
-            }
         } else {
             openSafieBtn.style.display = 'none';
+        }
+
+        if (cameraId) {
+            cameraIdInput.value = cameraId;
         }
 
         connectBtn.addEventListener('click', () => {
