@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>カメラ映像 - ACCESS TERMINAL</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Orbitron', monospace;
+            background: #0a0a0a;
+            color: #e8e8e8;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.15),
+                rgba(0, 0, 0, 0.15) 1px,
+                transparent 1px,
+                transparent 2px
+            );
+            pointer-events: none;
+            z-index: 10;
+            animation: scanline 10s linear infinite;
+        }
+
+        @keyframes scanline {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(10px); }
+        }
+
+        .header {
+            background: rgba(20, 20, 20, 0.95);
+            border-bottom: 2px solid #404040;
+            padding: 15px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: relative;
+            z-index: 100;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .back-btn {
+            padding: 10px 20px;
+            background: transparent;
+            color: #d4d4d4;
+            border: 1px solid #404040;
+            font-size: 11px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-family: 'Orbitron', monospace;
+            letter-spacing: 2px;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .back-btn:hover {
+            border-color: #d4d4d4;
+            box-shadow: 0 0 10px rgba(212, 212, 212, 0.3);
+            background: rgba(212, 212, 212, 0.05);
+        }
+
+        .camera-name {
+            color: #d4d4d4;
+            font-size: 16px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .camera-name::before {
+            content: '[ ';
+            color: #808080;
+        }
+
+        .camera-name::after {
+            content: ' ]';
+            color: #808080;
+        }
+
+        .status-controls {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 11px;
+            color: #808080;
+            letter-spacing: 1px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #22c55e;
+            box-shadow: 0 0 10px #22c55e;
+            animation: pulse 2s infinite;
+        }
+
+        .status-dot.error {
+            background: #dc2626;
+            box-shadow: 0 0 10px #dc2626;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .fps-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .fps-label {
+            font-size: 11px;
+            color: #808080;
+            letter-spacing: 1px;
+        }
+
+        .fps-select {
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid #404040;
+            color: #d4d4d4;
+            padding: 5px 10px;
+            font-family: 'Orbitron', monospace;
+            font-size: 11px;
+            cursor: pointer;
+        }
+
+        .fps-select:focus {
+            outline: none;
+            border-color: #d4d4d4;
+        }
+
+        .video-container {
+            width: 100%;
+            height: calc(100vh - 60px);
+            position: relative;
+            background: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #cameraImage {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            display: block;
+        }
+
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            z-index: 5;
+        }
+
+        .loading-text {
+            color: #d4d4d4;
+            font-size: 14px;
+            font-weight: 500;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            margin-bottom: 20px;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        .loading-bar {
+            width: 200px;
+            height: 3px;
+            background: #404040;
+            position: relative;
+            overflow: hidden;
+            margin: 0 auto;
+        }
+
+        .loading-bar::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 50%;
+            height: 100%;
+            background: #d4d4d4;
+            animation: loading 1.5s infinite;
+        }
+
+        @keyframes loading {
+            0% { left: -50%; }
+            100% { left: 100%; }
+        }
+
+        .error-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(220, 38, 38, 0.1);
+            border: 2px solid #dc2626;
+            color: #dc2626;
+            padding: 30px 40px;
+            font-size: 12px;
+            font-weight: 500;
+            text-align: center;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            display: none;
+            max-width: 500px;
+        }
+
+        .error-message.show {
+            display: block;
+        }
+
+        @media (max-width: 768px) {
+            .header {
+                flex-direction: column;
+                gap: 10px;
+                padding: 12px 15px;
+            }
+
+            .header-left {
+                width: 100%;
+                justify-content: space-between;
+            }
+
+            .status-controls {
+                width: 100%;
+                justify-content: space-between;
+            }
+
+            .camera-name {
+                font-size: 12px;
+            }
+
+            .back-btn {
+                padding: 8px 15px;
+                font-size: 10px;
+            }
+
+            .status-indicator {
+                font-size: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-left">
+            <a href="index.html" class="back-btn">← BACK</a>
+            <div class="camera-name" id="cameraName">LOADING...</div>
+        </div>
+        <div class="status-controls">
+            <div class="status-indicator">
+                <span class="status-dot" id="statusDot"></span>
+                <span id="statusText">CONNECTING</span>
+            </div>
+            <div class="fps-control">
+                <span class="fps-label">FPS:</span>
+                <select class="fps-select" id="fpsSelect">
+                    <option value="33">30 FPS</option>
+                    <option value="66">15 FPS</option>
+                    <option value="100">10 FPS</option>
+                    <option value="200" selected>5 FPS</option>
+                    <option value="500">2 FPS</option>
+                    <option value="1000">1 FPS</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <div class="video-container">
+        <div class="loading" id="loading">
+            <div class="loading-text">CONNECTING TO CAMERA...</div>
+            <div class="loading-bar"></div>
+        </div>
+        <div class="error-message" id="errorMessage">
+            CONNECTION ERROR<br>
+            UNABLE TO LOAD CAMERA FEED
+        </div>
+        <img id="cameraImage" style="display: none;" alt="Camera Feed">
+    </div>
+
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const baseUrl = urlParams.get('url');
+        const cameraName = urlParams.get('name');
+        const cameraId = urlParams.get('id');
+        const cameraPassword = urlParams.get('password');
+
+        const cameraNameElement = document.getElementById('cameraName');
+        const loadingElement = document.getElementById('loading');
+        const errorElement = document.getElementById('errorMessage');
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+        const cameraImage = document.getElementById('cameraImage');
+        const fpsSelect = document.getElementById('fpsSelect');
+
+        let refreshInterval;
+        let refreshRate = 200; // デフォルト5 FPS
+        let isLoading = true;
+        let errorCount = 0;
+        const maxErrors = 5;
+
+        if (cameraName) {
+            cameraNameElement.textContent = decodeURIComponent(cameraName);
+        }
+
+        // FPS変更
+        fpsSelect.addEventListener('change', (e) => {
+            refreshRate = parseInt(e.target.value);
+            if (refreshInterval) {
+                clearInterval(refreshInterval);
+                startStreaming();
+            }
+        });
+
+        function extractImageUrl(fullUrl) {
+            // 現場ロイドのURLから画像取得用のベースURLとパラメータを抽出
+            try {
+                const url = new URL(fullUrl);
+                const hostname = url.hostname;
+                const path = url.pathname;
+                
+                // image.cgiのパスを構築
+                // 例: http://c3gu4g8m6.grview.net/viewer/live/index.html
+                // → http://c3gu4g8m6.grview.net/-wvhttp-01-/image.cgi
+                const baseImageUrl = `${url.protocol}//${hostname}/-wvhttp-01-/image.cgi`;
+                
+                return baseImageUrl;
+            } catch (e) {
+                console.error('URL parse error:', e);
+                return null;
+            }
+        }
+
+        function generateImageUrl(baseImageUrl) {
+            // シーケンス番号（キャッシュ回避用）を追加
+            const seq = Math.random();
+            const url = new URL(baseImageUrl);
+            
+            // 既存のパラメータがあれば保持
+            const params = new URLSearchParams(url.search);
+            
+            // sパラメータが無い場合は推測（実際の値は環境により異なる可能性あり）
+            if (!params.has('s')) {
+                // 実際のカメラIDから生成される可能性があります
+                // ここでは仮の値を設定
+                params.set('s', '9a3e-4fe9bf14');
+            }
+            
+            params.set('seq', seq);
+            
+            return `${baseImageUrl}?${params.toString()}`;
+        }
+
+        function updateImage() {
+            const imageUrl = extractImageUrl(baseUrl);
+            if (!imageUrl) {
+                showError();
+                return;
+            }
+
+            const finalUrl = generateImageUrl(imageUrl);
+            const newImage = new Image();
+
+            newImage.onload = () => {
+                cameraImage.src = finalUrl;
+                
+                if (isLoading) {
+                    isLoading = false;
+                    loadingElement.style.display = 'none';
+                    cameraImage.style.display = 'block';
+                    statusDot.classList.remove('error');
+                    statusText.textContent = 'LIVE';
+                }
+                
+                errorCount = 0;
+            };
+
+            newImage.onerror = () => {
+                errorCount++;
+                console.error('Image load error:', errorCount);
+                
+                if (errorCount >= maxErrors) {
+                    showError();
+                    statusDot.classList.add('error');
+                    statusText.textContent = 'ERROR';
+                    if (refreshInterval) {
+                        clearInterval(refreshInterval);
+                    }
+                }
+            };
+
+            newImage.src = finalUrl;
+        }
+
+        function startStreaming() {
+            updateImage();
+            refreshInterval = setInterval(updateImage, refreshRate);
+        }
+
+        function showError() {
+            loadingElement.style.display = 'none';
+            errorElement.classList.add('show');
+            statusDot.classList.add('error');
+            statusText.textContent = 'ERROR';
+        }
+
+        if (baseUrl) {
+            // 認証が必要な場合の処理（将来的に実装可能）
+            if (cameraId && cameraPassword) {
+                // 認証処理を実装
+                console.log('Authentication required:', cameraId);
+            }
+            
+            startStreaming();
+        } else {
+            showError();
+        }
+
+        // ページを離れる時にインターバルをクリア
+        window.addEventListener('beforeunload', () => {
+            if (refreshInterval) {
+                clearInterval(refreshInterval);
+            }
+        });
+    </script>
+</body>
+</html>
