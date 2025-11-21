@@ -122,7 +122,8 @@ export default {
         const authHeader = request.headers.get('Authorization');
         if (!authHeader || !authHeader.startsWith('Bearer ')) {
           return new Response(JSON.stringify({ 
-            success: false 
+            success: false,
+            error: 'No authorization header'
           }), {
             status: 401,
             headers: { 'Content-Type': 'application/json' }
@@ -134,7 +135,8 @@ export default {
         
         if (decoded.exp < Date.now()) {
           return new Response(JSON.stringify({ 
-            success: false 
+            success: false,
+            error: 'Token expired'
           }), {
             status: 401,
             headers: { 'Content-Type': 'application/json' }
@@ -144,14 +146,26 @@ export default {
         // カメラIDからURLを取得
         const cameraId = url.searchParams.get('id');
         if (!cameraId) {
-          return new Response('Camera ID required', { status: 400 });
+          return new Response(JSON.stringify({
+            error: 'Camera ID required',
+            cameraId: cameraId
+          }), { 
+            status: 400,
+            headers: { 'Content-Type': 'application/json' }
+          });
         }
         
         // 環境変数からカメラの画像URLを取得
         let imageUrl = null;
         let index = 1;
+        let foundSites = [];
         
         while (env[`SITE_${index}_NAME`]) {
+          foundSites.push({
+            id: env[`SITE_${index}_ID`],
+            hasImageUrl: !!env[`SITE_${index}_IMAGE_URL`]
+          });
+          
           if (env[`SITE_${index}_ID`] === cameraId) {
             imageUrl = env[`SITE_${index}_IMAGE_URL`];
             break;
@@ -160,7 +174,14 @@ export default {
         }
         
         if (!imageUrl) {
-          return new Response('Camera not found', { status: 404 });
+          return new Response(JSON.stringify({
+            error: 'Camera not found or IMAGE_URL not set',
+            requestedId: cameraId,
+            availableSites: foundSites
+          }), { 
+            status: 404,
+            headers: { 'Content-Type': 'application/json' }
+          });
         }
         
         // カメラから画像を取得（キャッシュ防止用にseqパラメータを追加）
@@ -168,10 +189,36 @@ export default {
         const separator = imageUrl.includes('?') ? '&' : '?';
         const finalUrl = `${imageUrl}${separator}seq=${seq}`;
         
-        const imageResponse = await fetch(finalUrl);
+        let imageResponse;
+        try {
+          imageResponse = await fetch(finalUrl, {
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+            }
+          });
+        } catch (fetchError) {
+          return new Response(JSON.stringify({
+            error: 'Failed to connect to camera',
+            message: fetchError.message,
+            imageUrl: imageUrl,
+            finalUrl: finalUrl
+          }), { 
+            status: 502,
+            headers: { 'Content-Type': 'application/json' }
+          });
+        }
         
         if (!imageResponse.ok) {
-          return new Response('Failed to fetch image', { status: 502 });
+          return new Response(JSON.stringify({
+            error: 'Camera returned error',
+            status: imageResponse.status,
+            statusText: imageResponse.statusText,
+            imageUrl: imageUrl,
+            finalUrl: finalUrl
+          }), { 
+            status: 502,
+            headers: { 'Content-Type': 'application/json' }
+          });
         }
         
         // 画像をそのまま返す
@@ -185,8 +232,14 @@ export default {
         });
         
       } catch (e) {
-        console.error('Camera image error:', e);
-        return new Response('Internal server error', { status: 500 });
+        return new Response(JSON.stringify({
+          error: 'Internal server error',
+          message: e.message,
+          stack: e.stack
+        }), { 
+          status: 500,
+          headers: { 'Content-Type': 'application/json' }
+        });
       }
     }
     
