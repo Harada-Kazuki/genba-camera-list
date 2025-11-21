@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Safieカメラ映像 - ACCESS TERMINAL</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Orbitron', monospace;
+            background: #0a0a0a;
+            color: #e8e8e8;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.15),
+                rgba(0, 0, 0, 0.15) 1px,
+                transparent 1px,
+                transparent 2px
+            );
+            pointer-events: none;
+            z-index: 10;
+            animation: scanline 10s linear infinite;
+        }
+
+        @keyframes scanline {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(10px); }
+        }
+
+        .header {
+            background: rgba(20, 20, 20, 0.95);
+            border-bottom: 2px solid #404040;
+            padding: 15px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: relative;
+            z-index: 100;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .back-btn {
+            padding: 10px 20px;
+            background: transparent;
+            color: #d4d4d4;
+            border: 1px solid #404040;
+            font-size: 11px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-family: 'Orbitron', monospace;
+            letter-spacing: 2px;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .back-btn:hover {
+            border-color: #d4d4d4;
+            box-shadow: 0 0 10px rgba(212, 212, 212, 0.3);
+            background: rgba(212, 212, 212, 0.05);
+        }
+
+        .camera-name {
+            color: #d4d4d4;
+            font-size: 16px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .camera-name::before {
+            content: '[ ';
+            color: #808080;
+        }
+
+        .camera-name::after {
+            content: ' ]';
+            color: #808080;
+        }
+
+        .status-controls {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 11px;
+            color: #808080;
+            letter-spacing: 1px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #22c55e;
+            box-shadow: 0 0 10px #22c55e;
+            animation: pulse 2s infinite;
+        }
+
+        .status-dot.error {
+            background: #dc2626;
+            box-shadow: 0 0 10px #dc2626;
+        }
+
+        .status-dot.warning {
+            background: #f59e0b;
+            box-shadow: 0 0 10px #f59e0b;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .fps-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .fps-label {
+            font-size: 11px;
+            color: #808080;
+            letter-spacing: 1px;
+        }
+
+        .fps-select {
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid #404040;
+            color: #d4d4d4;
+            padding: 5px 10px;
+            font-family: 'Orbitron', monospace;
+            font-size: 11px;
+            cursor: pointer;
+        }
+
+        .fps-select:focus {
+            outline: none;
+            border-color: #d4d4d4;
+        }
+
+        .method-select {
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid #404040;
+            color: #d4d4d4;
+            padding: 5px 10px;
+            font-family: 'Orbitron', monospace;
+            font-size: 11px;
+            cursor: pointer;
+        }
+
+        .method-select:focus {
+            outline: none;
+            border-color: #d4d4d4;
+        }
+
+        .video-container {
+            width: 100%;
+            height: calc(100vh - 60px);
+            position: relative;
+            background: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #screenshotImage {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            display: none;
+        }
+
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            z-index: 5;
+        }
+
+        .loading-text {
+            color: #d4d4d4;
+            font-size: 14px;
+            font-weight: 500;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            margin-bottom: 20px;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        .loading-bar {
+            width: 200px;
+            height: 3px;
+            background: #404040;
+            position: relative;
+            overflow: hidden;
+            margin: 0 auto;
+        }
+
+        .loading-bar::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 50%;
+            height: 100%;
+            background: #d4d4d4;
+            animation: loading 1.5s infinite;
+        }
+
+        @keyframes loading {
+            0% { left: -50%; }
+            100% { left: 100%; }
+        }
+
+        .info-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(20, 20, 20, 0.98);
+            border: 2px solid #f59e0b;
+            color: #d4d4d4;
+            padding: 30px 40px;
+            font-size: 11px;
+            font-weight: 400;
+            text-align: left;
+            letter-spacing: 1px;
+            max-width: 700px;
+            line-height: 1.8;
+        }
+
+        .info-message h3 {
+            color: #f59e0b;
+            font-size: 14px;
+            margin-bottom: 20px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .info-message p {
+            margin-bottom: 15px;
+            color: #808080;
+        }
+
+        .info-message strong {
+            color: #d4d4d4;
+        }
+
+        .info-message code {
+            background: rgba(0, 0, 0, 0.5);
+            padding: 2px 8px;
+            border-radius: 3px;
+            color: #d4d4d4;
+            font-family: 'Courier New', monospace;
+            font-size: 10px;
+        }
+
+        .info-message ol {
+            margin-left: 20px;
+            margin-bottom: 15px;
+        }
+
+        .info-message li {
+            margin-bottom: 10px;
+            color: #808080;
+        }
+
+        .info-message .highlight {
+            background: rgba(245, 158, 11, 0.1);
+            border-left: 3px solid #f59e0b;
+            padding: 15px;
+            margin: 15px 0;
+        }
+
+        .open-safie-btn {
+            display: block;
+            width: 100%;
+            padding: 15px;
+            background: #d4d4d4;
+            color: #0a0a0a;
+            text-decoration: none;
+            text-align: center;
+            font-weight: 700;
+            font-size: 12px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            transition: all 0.3s;
+            margin-top: 20px;
+        }
+
+        .open-safie-btn:hover {
+            box-shadow: 0 0 20px rgba(212, 212, 212, 0.5);
+        }
+
+        @media (max-width: 768px) {
+            .header {
+                flex-direction: column;
+                gap: 10px;
+                padding: 12px 15px;
+            }
+
+            .header-left {
+                width: 100%;
+                justify-content: space-between;
+            }
+
+            .status-controls {
+                width: 100%;
+                flex-wrap: wrap;
+                gap: 10px;
+            }
+
+            .camera-name {
+                font-size: 12px;
+            }
+
+            .back-btn {
+                padding: 8px 15px;
+                font-size: 10px;
+            }
+
+            .info-message {
+                width: 90%;
+                padding: 20px 25px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-left">
+            <a href="index.html" class="back-btn">← BACK</a>
+            <div class="camera-name" id="cameraName">LOADING...</div>
+        </div>
+        <div class="status-controls">
+            <div class="status-indicator">
+                <span class="status-dot warning" id="statusDot"></span>
+                <span id="statusText">READY</span>
+            </div>
+            <div class="fps-control">
+                <span class="fps-label">METHOD:</span>
+                <select class="method-select" id="methodSelect">
+                    <option value="screenshot-api">Screenshot API</option>
+                    <option value="iframe">iFrame Embed</option>
+                    <option value="direct">Direct Link</option>
+                </select>
+            </div>
+            <div class="fps-control">
+                <span class="fps-label">UPDATE:</span>
+                <select class="fps-select" id="fpsSelect">
+                    <option value="5000">5秒</option>
+                    <option value="10000" selected>10秒</option>
+                    <option value="15000">15秒</option>
+                    <option value="30000">30秒</option>
+                    <option value="60000">60秒</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <div class="video-container">
+        <div class="loading" id="loading">
+            <div class="loading-text">INITIALIZING...</div>
+            <div class="loading-bar"></div>
+        </div>
+        
+        <div class="info-message" id="infoMessage">
+            <h3>Safieカメラの表示方法</h3>
+            <p>Safieカメラは<strong>WebRTC/WebSocket</strong>を使用しているため、直接のストリーミング表示はできません。</p>
+            <p>以下の<strong>3つの方法</strong>から選択してください：</p>
+            
+            <div class="highlight">
+                <strong>方法1: Screenshot API（推奨・自動更新）</strong><br>
+                上部の「METHOD」で「Screenshot API」を選択すると、定期的にスクリーンショットを取得して表示します。
+                <ul style="margin-top: 10px; margin-left: 20px;">
+                    <li>更新間隔は5秒〜60秒で選択可能</li>
+                    <li>外部APIを使用してURLのスクリーンショットを取得</li>
+                    <li><strong>注意:</strong> Safieのログイン画面が表示される可能性があります</li>
+                </ul>
+            </div>
+
+            <div class="highlight">
+                <strong>方法2: iFrame埋め込み（試験的）</strong><br>
+                SafieのURLをiFrameで埋め込み表示します。
+                <ul style="margin-top: 10px; margin-left: 20px;">
+                    <li>ブラウザでSafieにログイン済みの場合は表示される可能性あり</li>
+                    <li>Safie側のセキュリティ設定により表示されない場合があります</li>
+                </ul>
+            </div>
+
+            <div class="highlight">
+                <strong>方法3: 直接リンク（最も確実）</strong><br>
+                Safieの公式サイトに直接移動します。
+                <ul style="margin-top: 10px; margin-left: 20px;">
+                    <li>Safieにログインして映像を確認</li>
+                    <li>ID/PASSはメインページで確認可能</li>
+                </ul>
+            </div>
+
+            <a href="#" class="open-safie-btn" id="openSafieBtn">OPEN SAFIE DIRECTLY</a>
+        </div>
+
+        <img id="screenshotImage" alt="Camera Screenshot">
+        <iframe id="safieFrame" style="display: none; width: 100%; height: 100%; border: none;"></iframe>
+    </div>
+
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const cameraName = urlParams.get('name');
+        const cameraUrl = urlParams.get('url');
+
+        const cameraNameElement = document.getElementById('cameraName');
+        const loadingElement = document.getElementById('loading');
+        const infoMessage = document.getElementById('infoMessage');
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+        const screenshotImage = document.getElementById('screenshotImage');
+        const safieFrame = document.getElementById('safieFrame');
+        const methodSelect = document.getElementById('methodSelect');
+        const fpsSelect = document.getElementById('fpsSelect');
+        const openSafieBtn = document.getElementById('openSafieBtn');
+
+        let refreshInterval;
+        let refreshRate = 10000; // デフォルト10秒
+
+        if (cameraName) {
+            cameraNameElement.textContent = decodeURIComponent(cameraName);
+        }
+
+        if (cameraUrl && cameraUrl !== 'undefined') {
+            const decodedUrl = decodeURIComponent(cameraUrl);
+            openSafieBtn.href = decodedUrl;
+        } else {
+            openSafieBtn.style.display = 'none';
+        }
+
+        // 方法変更
+        methodSelect.addEventListener('change', (e) => {
+            const method = e.target.value;
+            stopCurrentMethod();
+            
+            if (method === 'screenshot-api') {
+                startScreenshotMethod();
+            } else if (method === 'iframe') {
+                startIframeMethod();
+            } else if (method === 'direct') {
+                if (cameraUrl && cameraUrl !== 'undefined') {
+                    window.open(decodeURIComponent(cameraUrl), '_blank');
+                    methodSelect.value = 'screenshot-api';
+                }
+            }
+        });
+
+        // 更新間隔変更
+        fpsSelect.addEventListener('change', (e) => {
+            refreshRate = parseInt(e.target.value);
+            if (methodSelect.value === 'screenshot-api' && refreshInterval) {
+                stopCurrentMethod();
+                startScreenshotMethod();
+            }
+        });
+
+        function stopCurrentMethod() {
+            if (refreshInterval) {
+                clearInterval(refreshInterval);
+                refreshInterval = null;
+            }
+            screenshotImage.style.display = 'none';
+            safieFrame.style.display = 'none';
+            infoMessage.style.display = 'block';
+            loadingElement.style.display = 'none';
+        }
+
+        function startScreenshotMethod() {
+            if (!cameraUrl || cameraUrl === 'undefined') {
+                showError('URLが設定されていません');
+                return;
+            }
+
+            const decodedUrl = decodeURIComponent(cameraUrl);
+            infoMessage.style.display = 'none';
+            loadingElement.style.display = 'block';
+            statusText.textContent = 'LOADING';
+            statusDot.classList.add('warning');
+
+            updateScreenshot();
+            refreshInterval = setInterval(updateScreenshot, refreshRate);
+        }
+
+        async function updateScreenshot() {
+            const cameraId = urlParams.get('cameraId');
+            const authToken = localStorage.getItem('authToken');
+
+            if (!cameraId || !authToken) {
+                showError('認証情報が見つかりません');
+                return;
+            }
+
+            try {
+                // 自前のスクリーンショットサービスを使用
+                const response = await fetch(`/api/camera/safie-screenshot?id=${encodeURIComponent(cameraId)}`, {
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`
+                    }
+                });
+
+                if (response.status === 401) {
+                    localStorage.removeItem('authToken');
+                    window.location.href = 'index.html';
+                    return;
+                }
+
+                if (!response.ok) {
+                    // スクリーンショットサービスが利用できない場合は、フォールバック
+                    const errorData = await response.json().catch(() => ({}));
+                    if (errorData.error === 'Screenshot service not configured') {
+                        // 無料のthum.ioサービスを使用（フォールバック）
+                        if (cameraUrl && cameraUrl !== 'undefined') {
+                            const decodedUrl = decodeURIComponent(cameraUrl);
+                            const screenshotUrl = `https://image.thum.io/get/width/1200/crop/800/noanimate/${decodedUrl}`;
+                            
+                            screenshotImage.onload = () => {
+                                loadingElement.style.display = 'none';
+                                screenshotImage.style.display = 'block';
+                                statusDot.classList.remove('warning');
+                                statusDot.classList.remove('error');
+                                statusText.textContent = 'UPDATING (FALLBACK)';
+                            };
+
+                            screenshotImage.onerror = () => {
+                                showError('スクリーンショット取得エラー');
+                                statusDot.classList.add('error');
+                                statusText.textContent = 'ERROR';
+                            };
+
+                            screenshotImage.src = `${screenshotUrl}?t=${Date.now()}`;
+                        } else {
+                            throw new Error('Screenshot service not configured and no URL available');
+                        }
+                    } else {
+                        throw new Error('Failed to fetch screenshot');
+                    }
+                } else {
+                    // 成功した場合
+                    const blob = await response.blob();
+                    const imageUrl = URL.createObjectURL(blob);
+                    
+                    screenshotImage.onload = () => {
+                        loadingElement.style.display = 'none';
+                        screenshotImage.style.display = 'block';
+                        statusDot.classList.remove('warning');
+                        statusDot.classList.remove('error');
+                        statusText.textContent = 'LIVE';
+                        URL.revokeObjectURL(imageUrl);
+                    };
+
+                    screenshotImage.onerror = () => {
+                        showError('画像表示エラー');
+                        statusDot.classList.add('error');
+                        statusText.textContent = 'ERROR';
+                        URL.revokeObjectURL(imageUrl);
+                    };
+
+                    screenshotImage.src = imageUrl;
+                }
+
+            } catch (error) {
+                console.error('Screenshot error:', error);
+                showError('スクリーンショット取得エラー: ' + error.message);
+                statusDot.classList.add('error');
+                statusText.textContent = 'ERROR';
+            }
+        }
+
+        function startIframeMethod() {
+            if (!cameraUrl || cameraUrl === 'undefined') {
+                showError('URLが設定されていません');
+                return;
+            }
+
+            const decodedUrl = decodeURIComponent(cameraUrl);
+            infoMessage.style.display = 'none';
+            loadingElement.style.display = 'none';
+            safieFrame.src = decodedUrl;
+            safieFrame.style.display = 'block';
+            statusText.textContent = 'EMBEDDED';
+            statusDot.classList.remove('warning');
+            statusDot.classList.remove('error');
+        }
+
+        function showError(message) {
+            infoMessage.innerHTML = `
+                <h3>エラー</h3>
+                <p style="color: #dc2626;">${message}</p>
+                <p>別の方法を試すか、直接Safieにアクセスしてください。</p>
+                <a href="${cameraUrl !== 'undefined' ? decodeURIComponent(cameraUrl) : '#'}" class="open-safie-btn">OPEN SAFIE DIRECTLY</a>
+            `;
+            infoMessage.style.display = 'block';
+            infoMessage.style.borderColor = '#dc2626';
+            loadingElement.style.display = 'none';
+        }
+
+        // 初期表示は説明を表示
+        loadingElement.style.display = 'none';
+        infoMessage.style.display = 'block';
+
+        // ページを離れる時にインターバルをクリア
+        window.addEventListener('beforeunload', () => {
+            stopCurrentMethod();
+        });
+    </script>
+</body>
+</html>
