@@ -321,10 +321,8 @@
 
     <script>
         const urlParams = new URLSearchParams(window.location.search);
-        const baseUrl = urlParams.get('url');
         const cameraName = urlParams.get('name');
-        const cameraId = urlParams.get('id');
-        const cameraPassword = urlParams.get('password');
+        const cameraId = urlParams.get('cameraId');
 
         const cameraNameElement = document.getElementById('cameraName');
         const loadingElement = document.getElementById('loading');
@@ -339,6 +337,7 @@
         let isLoading = true;
         let errorCount = 0;
         const maxErrors = 5;
+        let authToken = localStorage.getItem('authToken');
 
         if (cameraName) {
             cameraNameElement.textContent = decodeURIComponent(cameraName);
@@ -353,72 +352,67 @@
             }
         });
 
-        function extractImageUrl(fullUrl) {
-            // 現場ロイドのURLから画像取得用のベースURLとパラメータを抽出
-            try {
-                const url = new URL(fullUrl);
-                const hostname = url.hostname;
-                const path = url.pathname;
-                
-                // image.cgiのパスを構築
-                // 例: http://c3gu4g8m6.grview.net/viewer/live/index.html
-                // → http://c3gu4g8m6.grview.net/-wvhttp-01-/image.cgi
-                const baseImageUrl = `${url.protocol}//${hostname}/-wvhttp-01-/image.cgi`;
-                
-                return baseImageUrl;
-            } catch (e) {
-                console.error('URL parse error:', e);
-                return null;
-            }
-        }
-
-        function generateImageUrl(baseImageUrl) {
-            // シーケンス番号（キャッシュ回避用）を追加
-            const seq = Math.random();
-            const url = new URL(baseImageUrl);
-            
-            // 既存のパラメータがあれば保持
-            const params = new URLSearchParams(url.search);
-            
-            // sパラメータが無い場合は推測（実際の値は環境により異なる可能性あり）
-            if (!params.has('s')) {
-                // 実際のカメラIDから生成される可能性があります
-                // ここでは仮の値を設定
-                params.set('s', '9a3e-4fe9bf14');
-            }
-            
-            params.set('seq', seq);
-            
-            return `${baseImageUrl}?${params.toString()}`;
-        }
-
-        function updateImage() {
-            const imageUrl = extractImageUrl(baseUrl);
-            if (!imageUrl) {
+        async function updateImage() {
+            if (!authToken || !cameraId) {
                 showError();
                 return;
             }
 
-            const finalUrl = generateImageUrl(imageUrl);
-            const newImage = new Image();
+            try {
+                const response = await fetch(`/api/camera/image?id=${encodeURIComponent(cameraId)}`, {
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`
+                    }
+                });
 
-            newImage.onload = () => {
-                cameraImage.src = finalUrl;
-                
-                if (isLoading) {
-                    isLoading = false;
-                    loadingElement.style.display = 'none';
-                    cameraImage.style.display = 'block';
-                    statusDot.classList.remove('error');
-                    statusText.textContent = 'LIVE';
+                if (response.status === 401) {
+                    // トークン切れ
+                    localStorage.removeItem('authToken');
+                    window.location.href = 'index.html';
+                    return;
                 }
-                
-                errorCount = 0;
-            };
 
-            newImage.onerror = () => {
+                if (!response.ok) {
+                    throw new Error('Failed to fetch image');
+                }
+
+                const blob = await response.blob();
+                const imageUrl = URL.createObjectURL(blob);
+                
+                cameraImage.onload = () => {
+                    if (isLoading) {
+                        isLoading = false;
+                        loadingElement.style.display = 'none';
+                        cameraImage.style.display = 'block';
+                        statusDot.classList.remove('error');
+                        statusText.textContent = 'LIVE';
+                    }
+                    errorCount = 0;
+                    
+                    // 古いURLを解放
+                    URL.revokeObjectURL(imageUrl);
+                };
+
+                cameraImage.onerror = () => {
+                    errorCount++;
+                    console.error('Image load error:', errorCount);
+                    
+                    if (errorCount >= maxErrors) {
+                        showError();
+                        statusDot.classList.add('error');
+                        statusText.textContent = 'ERROR';
+                        if (refreshInterval) {
+                            clearInterval(refreshInterval);
+                        }
+                    }
+                    URL.revokeObjectURL(imageUrl);
+                };
+
+                cameraImage.src = imageUrl;
+
+            } catch (error) {
                 errorCount++;
-                console.error('Image load error:', errorCount);
+                console.error('Fetch error:', error);
                 
                 if (errorCount >= maxErrors) {
                     showError();
@@ -428,9 +422,7 @@
                         clearInterval(refreshInterval);
                     }
                 }
-            };
-
-            newImage.src = finalUrl;
+            }
         }
 
         function startStreaming() {
@@ -445,13 +437,7 @@
             statusText.textContent = 'ERROR';
         }
 
-        if (baseUrl) {
-            // 認証が必要な場合の処理（将来的に実装可能）
-            if (cameraId && cameraPassword) {
-                // 認証処理を実装
-                console.log('Authentication required:', cameraId);
-            }
-            
+        if (cameraId && authToken) {
             startStreaming();
         } else {
             showError();
