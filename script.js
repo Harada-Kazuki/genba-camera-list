@@ -121,8 +121,8 @@ function renderSites(sites) {
                     ` : ''}
                 </div>
                 ${site.url ? `
-                <a href="${site.url}" target="_blank" class="open-link">
-                    ACCESS LINK
+                <a href="viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}" class="open-link">
+                    OPEN CAMERA
                 </a>
                 ` : ''}
             </div>
@@ -279,6 +279,7 @@ function showSitesView() {
         }
     }
 })();
+
 
 
 
