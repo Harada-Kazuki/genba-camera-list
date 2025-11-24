@@ -104,14 +104,22 @@ function renderSites(sites) {
                        (site.wsUrl && site.wsUrl.trim() !== '') || 
                        (site.url && site.url.includes('safie.link'));
         
-        // ビューアーURLを構築
+        // ビューアーURLを構築（優先順位: REDIRECT_URL > URL > デフォルトviewer.html）
         let viewerUrl;
-        if (isSafie && site.url) {
+        let isExternalLink = false;
+        
+        if (site.redirectUrl && site.redirectUrl.trim() !== '') {
+            // REDIRECT_URLが設定されている場合は最優先
+            viewerUrl = site.redirectUrl;
+            isExternalLink = true;
+        } else if (isSafie && site.url) {
             // Safieカメラの場合は直接URLに飛ばす
             viewerUrl = site.url;
+            isExternalLink = true;
         } else {
             // 通常カメラは従来通りviewer.htmlへ
             viewerUrl = `viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}`;
+            isExternalLink = false;
         }
         
         return `
@@ -136,8 +144,8 @@ function renderSites(sites) {
                     </div>
                     ` : ''}
                 </div>
-                ${(site.url || !isSafie) ? `
-                <a href="${viewerUrl}" class="open-link" ${isSafie ? 'target="_blank" rel="noopener noreferrer"' : ''}>
+                ${(site.redirectUrl || site.url || !isSafie) ? `
+                <a href="${viewerUrl}" class="open-link" ${isExternalLink ? 'target="_blank" rel="noopener noreferrer"' : ''}>
                     OPEN CAMERA
                 </a>
                 ` : ''}
@@ -170,14 +178,22 @@ function initMap() {
                            (site.wsUrl && site.wsUrl.trim() !== '') || 
                            (site.url && site.url.includes('safie.link'));
             
-            // ビューアーURLを構築
+            // ビューアーURLを構築（優先順位: REDIRECT_URL > URL > デフォルトviewer.html）
             let viewerUrl;
-            if (isSafie && site.url) {
+            let isExternalLink = false;
+            
+            if (site.redirectUrl && site.redirectUrl.trim() !== '') {
+                // REDIRECT_URLが設定されている場合は最優先
+                viewerUrl = site.redirectUrl;
+                isExternalLink = true;
+            } else if (isSafie && site.url) {
                 // Safieカメラの場合は直接URLに飛ばす
                 viewerUrl = site.url;
+                isExternalLink = true;
             } else {
                 // 通常カメラは従来通りviewer.htmlへ
                 viewerUrl = `viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}`;
+                isExternalLink = false;
             }
 
             const marker = L.marker([site.lat, site.lng], {
@@ -207,8 +223,8 @@ function initMap() {
                         </div>
                         ` : ''}
                     </div>
-                    ${(site.url || !isSafie) ? `
-                    <a href="${viewerUrl}" class="popup-btn" ${isSafie ? 'target="_blank" rel="noopener noreferrer"' : ''}>
+                    ${(site.redirectUrl || site.url || !isSafie) ? `
+                    <a href="${viewerUrl}" class="popup-btn" ${isExternalLink ? 'target="_blank" rel="noopener noreferrer"' : ''}>
                         OPEN CAMERA
                     </a>
                     ` : ''}
