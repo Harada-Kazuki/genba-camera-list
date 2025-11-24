@@ -101,12 +101,6 @@
             color: #808080;
         }
 
-        .status-controls {
-            display: flex;
-            align-items: center;
-            gap: 20px;
-        }
-
         .status-indicator {
             display: flex;
             align-items: center;
@@ -116,51 +110,14 @@
             letter-spacing: 1px;
         }
 
-        .status-dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background: #f59e0b;
-            box-shadow: 0 0 10px #f59e0b;
-            animation: pulse 2s infinite;
-        }
-
-        .status-dot.connected {
-            background: #22c55e;
-            box-shadow: 0 0 10px #22c55e;
-        }
-
-        .status-dot.error {
-            background: #dc2626;
-            box-shadow: 0 0 10px #dc2626;
-        }
-
-        @keyframes pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.5; }
-        }
-
-        .connect-btn {
-            padding: 8px 16px;
-            background: #d4d4d4;
-            color: #0a0a0a;
-            border: none;
-            font-size: 11px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: all 0.3s;
-            font-family: 'Orbitron', monospace;
-            letter-spacing: 2px;
+        .status-badge {
+            background: rgba(34, 197, 94, 0.1);
+            border: 1px solid #22c55e;
+            color: #22c55e;
+            padding: 5px 12px;
+            font-size: 10px;
+            letter-spacing: 1px;
             text-transform: uppercase;
-        }
-
-        .connect-btn:hover {
-            box-shadow: 0 0 15px rgba(212, 212, 212, 0.5);
-        }
-
-        .connect-btn.disconnect {
-            background: #dc2626;
-            color: #fff;
         }
 
         .video-container {
@@ -168,16 +125,83 @@
             height: calc(100vh - 60px);
             position: relative;
             background: #000;
-            display: flex;
-            align-items: center;
-            justify-content: center;
         }
 
-        #videoElement {
-            max-width: 100%;
-            max-height: 100%;
-            object-fit: contain;
+        #safieIframe {
+            width: 100%;
+            height: 100%;
+            border: none;
             display: none;
+        }
+
+        .info-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(20, 20, 20, 0.98);
+            border: 2px solid #f59e0b;
+            color: #d4d4d4;
+            padding: 40px 50px;
+            font-size: 12px;
+            font-weight: 400;
+            text-align: center;
+            letter-spacing: 1px;
+            max-width: 600px;
+        }
+
+        .info-message h3 {
+            color: #f59e0b;
+            font-size: 16px;
+            margin-bottom: 25px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .info-message p {
+            margin-bottom: 20px;
+            color: #808080;
+            line-height: 1.8;
+        }
+
+        .button-group {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-top: 30px;
+        }
+
+        .open-btn {
+            display: block;
+            width: 100%;
+            padding: 15px 20px;
+            background: #d4d4d4;
+            color: #0a0a0a;
+            text-decoration: none;
+            text-align: center;
+            font-weight: 700;
+            font-size: 12px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            transition: all 0.3s;
+            border: none;
+            cursor: pointer;
+            font-family: 'Orbitron', monospace;
+        }
+
+        .open-btn:hover {
+            box-shadow: 0 0 20px rgba(212, 212, 212, 0.5);
+        }
+
+        .open-btn.secondary {
+            background: transparent;
+            color: #d4d4d4;
+            border: 1px solid #404040;
+        }
+
+        .open-btn.secondary:hover {
+            border-color: #d4d4d4;
+            background: rgba(212, 212, 212, 0.05);
         }
 
         .loading {
@@ -186,7 +210,6 @@
             left: 50%;
             transform: translate(-50%, -50%);
             text-align: center;
-            z-index: 5;
         }
 
         .loading-text {
@@ -229,105 +252,6 @@
             100% { left: 100%; }
         }
 
-        .info-message {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            background: rgba(20, 20, 20, 0.98);
-            border: 2px solid #f59e0b;
-            color: #d4d4d4;
-            padding: 30px 40px;
-            font-size: 11px;
-            font-weight: 400;
-            text-align: left;
-            letter-spacing: 1px;
-            max-width: 700px;
-            line-height: 1.8;
-        }
-
-        .info-message h3 {
-            color: #f59e0b;
-            font-size: 14px;
-            margin-bottom: 20px;
-            letter-spacing: 2px;
-            text-transform: uppercase;
-        }
-
-        .info-message p {
-            margin-bottom: 15px;
-            color: #808080;
-        }
-
-        .info-message strong {
-            color: #d4d4d4;
-        }
-
-        .info-message .highlight {
-            background: rgba(245, 158, 11, 0.1);
-            border-left: 3px solid #f59e0b;
-            padding: 15px;
-            margin: 15px 0;
-            font-size: 10px;
-            font-family: 'Courier New', monospace;
-            word-break: break-all;
-        }
-
-        .open-safie-btn {
-            display: block;
-            width: 100%;
-            padding: 15px;
-            background: #d4d4d4;
-            color: #0a0a0a;
-            text-decoration: none;
-            text-align: center;
-            font-weight: 700;
-            font-size: 12px;
-            letter-spacing: 2px;
-            text-transform: uppercase;
-            transition: all 0.3s;
-            margin-top: 20px;
-        }
-
-        .open-safie-btn:hover {
-            box-shadow: 0 0 20px rgba(212, 212, 212, 0.5);
-        }
-
-        .connection-form {
-            background: rgba(0, 0, 0, 0.3);
-            padding: 20px;
-            margin: 20px 0;
-            border: 1px solid #404040;
-        }
-
-        .form-group {
-            margin-bottom: 15px;
-        }
-
-        .form-group label {
-            display: block;
-            color: #808080;
-            font-size: 10px;
-            margin-bottom: 5px;
-            letter-spacing: 1px;
-            text-transform: uppercase;
-        }
-
-        .form-group input {
-            width: 100%;
-            padding: 10px;
-            background: rgba(0, 0, 0, 0.5);
-            border: 1px solid #404040;
-            color: #d4d4d4;
-            font-size: 11px;
-            font-family: 'Courier New', monospace;
-        }
-
-        .form-group input:focus {
-            outline: none;
-            border-color: #d4d4d4;
-        }
-
         @media (max-width: 768px) {
             .header {
                 flex-direction: column;
@@ -335,7 +259,7 @@
                 padding: 12px 15px;
             }
 
-            .header-left, .status-controls {
+            .header-left {
                 width: 100%;
                 justify-content: space-between;
             }
@@ -346,7 +270,7 @@
 
             .info-message {
                 width: 90%;
-                padding: 20px 25px;
+                padding: 30px 25px;
             }
         }
     </style>
@@ -357,304 +281,83 @@
             <a href="index.html" class="back-btn">← BACK</a>
             <div class="camera-name" id="cameraName">SAFIE CAMERA</div>
         </div>
-        <div class="status-controls">
-            <div class="status-indicator">
-                <span class="status-dot" id="statusDot"></span>
-                <span id="statusText">READY</span>
-            </div>
-            <button class="connect-btn" id="connectBtn">CONNECT</button>
+        <div class="status-indicator">
+            <span class="status-badge">SAFIE LIVE</span>
         </div>
     </div>
 
     <div class="video-container">
         <div class="loading" id="loading" style="display: none;">
-            <div class="loading-text">CONNECTING TO SAFIE...</div>
+            <div class="loading-text">LOADING SAFIE...</div>
             <div class="loading-bar"></div>
         </div>
         
         <div class="info-message" id="infoMessage">
-            <h3>WebRTC接続モード</h3>
-            <p>SafieカメラにWebRTC経由で直接接続を試みます。</p>
-            
-            <div class="connection-form">
-                <p style="margin-bottom: 15px;"><strong>接続情報:</strong></p>
-                <div class="form-group">
-                    <label>WebSocket URL</label>
-                    <input type="text" id="wsUrlInput" placeholder="wss://live-xxx.safie.link/live/v1/xxxxx/webrtc">
-                </div>
-                <div class="form-group">
-                    <label>カメラID (オプション)</label>
-                    <input type="text" id="cameraIdInput" placeholder="3KUaAZRW4cbB9TSm8Tlz">
-                </div>
+            <h3>Safieカメラ映像</h3>
+            <p>このカメラはSafieクラウドサービスを使用しています。<br>
+            以下のボタンからアクセスしてください。</p>
+
+            <div class="button-group">
+                <a href="#" class="open-btn" id="openSafieBtn" target="_blank">
+                    OPEN IN SAFIE (新しいタブ)
+                </a>
+                <button class="open-btn secondary" id="embedBtn">
+                    このページに埋め込む
+                </button>
             </div>
-
-            <div class="highlight">
-                <strong>WebSocket URLの取得方法:</strong><br>
-                1. Safieにブラウザでログインして開発者ツール(F12)を開く<br>
-                2. Networkタブで"webrtc"でフィルタ<br>
-                3. WSまたはWebSocket接続のURLをコピー<br>
-                例: wss://live-57-180-42-134.safie.link/live/v1/3KUaAZRW4cbB9TSm8Tlz/webrtc
-            </div>
-
-            <p style="margin-top: 20px; color: #f59e0b;"><strong>注意:</strong></p>
-            <p>SafieのWebRTC接続は認証が必要な場合があります。認証トークンが必要な場合は、Safieの公式サイトからアクセスしてください。</p>
-
-            <a href="#" class="open-safie-btn" id="openSafieBtn">OPEN SAFIE DIRECTLY</a>
         </div>
 
-        <video id="videoElement" autoplay playsinline muted></video>
+        <iframe id="safieIframe"></iframe>
     </div>
 
     <script>
         const urlParams = new URLSearchParams(window.location.search);
         const cameraName = urlParams.get('name');
         const cameraUrl = urlParams.get('url');
-        const wsUrl = urlParams.get('wsUrl');
-        const cameraId = urlParams.get('cameraId');
 
         const cameraNameElement = document.getElementById('cameraName');
-        const loadingElement = document.getElementById('loading');
         const infoMessage = document.getElementById('infoMessage');
-        const statusDot = document.getElementById('statusDot');
-        const statusText = document.getElementById('statusText');
-        const videoElement = document.getElementById('videoElement');
-        const connectBtn = document.getElementById('connectBtn');
+        const loadingElement = document.getElementById('loading');
         const openSafieBtn = document.getElementById('openSafieBtn');
-        const wsUrlInput = document.getElementById('wsUrlInput');
-        const cameraIdInput = document.getElementById('cameraIdInput');
-
-        let ws = null;
-        let peerConnection = null;
+        const embedBtn = document.getElementById('embedBtn');
+        const safieIframe = document.getElementById('safieIframe');
 
         if (cameraName) {
             cameraNameElement.textContent = decodeURIComponent(cameraName);
         }
 
-        // WebSocket URLが設定されている場合は自動入力
-        if (wsUrl && wsUrl !== 'undefined') {
-            wsUrlInput.value = decodeURIComponent(wsUrl);
-            // 自動接続を開始
-            infoMessage.style.display = 'none';
-            connectBtn.style.display = 'none'; // ボタンを非表示
-            setTimeout(() => {
-                connect();
-            }, 500); // 0.5秒後に自動接続
-        }
-
         if (cameraUrl && cameraUrl !== 'undefined') {
             const decodedUrl = decodeURIComponent(cameraUrl);
             openSafieBtn.href = decodedUrl;
-        } else {
-            openSafieBtn.style.display = 'none';
-        }
 
-        if (cameraId) {
-            cameraIdInput.value = cameraId;
-        }
-
-        connectBtn.addEventListener('click', () => {
-            if (ws && ws.readyState === WebSocket.OPEN) {
-                disconnect();
-            } else {
-                infoMessage.style.display = 'none';
-                connect();
-            }
-        });
-
-        async function connect() {
-            const wsUrl = wsUrlInput.value.trim();
-            
-            if (!wsUrl) {
-                alert('WebSocket URLを入力してください');
-                return;
-            }
-
-            try {
+            // 埋め込みボタンのクリックイベント
+            embedBtn.addEventListener('click', () => {
                 infoMessage.style.display = 'none';
                 loadingElement.style.display = 'block';
-                statusText.textContent = 'CONNECTING';
-                connectBtn.disabled = true;
-
-                // WebRTC PeerConnectionを作成
-                peerConnection = new RTCPeerConnection({
-                    iceServers: [
-                        { urls: 'stun:stun.l.google.com:19302' },
-                        { urls: 'stun:stun1.l.google.com:19302' }
-                    ]
-                });
-
-                // リモートストリームを受信したらビデオに表示
-                peerConnection.ontrack = (event) => {
-                    console.log('Received remote track:', event.track.kind);
-                    if (event.streams && event.streams[0]) {
-                        videoElement.srcObject = event.streams[0];
-                        videoElement.style.display = 'block';
-                        loadingElement.style.display = 'none';
-                        statusDot.classList.add('connected');
-                        statusText.textContent = 'CONNECTED';
-                    }
-                };
-
-                peerConnection.onicecandidate = (event) => {
-                    if (event.candidate) {
-                        console.log('ICE Candidate:', event.candidate);
-                        // WebSocket経由でICE candidateを送信
-                        if (ws && ws.readyState === WebSocket.OPEN) {
-                            ws.send(JSON.stringify({
-                                type: 'ice-candidate',
-                                candidate: event.candidate
-                            }));
-                        }
-                    }
-                };
-
-                peerConnection.onconnectionstatechange = () => {
-                    console.log('Connection state:', peerConnection.connectionState);
-                    if (peerConnection.connectionState === 'connected') {
-                        statusDot.classList.add('connected');
-                        statusText.textContent = 'CONNECTED';
-                    } else if (peerConnection.connectionState === 'failed' || 
-                               peerConnection.connectionState === 'disconnected') {
-                        statusDot.classList.add('error');
-                        statusText.textContent = 'ERROR';
-                    }
-                };
-
-                // WebSocket接続
-                ws = new WebSocket(wsUrl);
-
-                ws.onopen = async () => {
-                    console.log('WebSocket connected');
-                    statusText.textContent = 'WS CONNECTED';
-
-                    // SDPオファーを作成
-                    const offer = await peerConnection.createOffer({
-                        offerToReceiveVideo: true,
-                        offerToReceiveAudio: true
-                    });
-                    await peerConnection.setLocalDescription(offer);
-
-                    // オファーを送信
-                    ws.send(JSON.stringify({
-                        type: 'offer',
-                        sdp: offer.sdp
-                    }));
-                };
-
-                ws.onmessage = async (event) => {
-                    console.log('WebSocket message:', event.data);
-                    
-                    try {
-                        const message = JSON.parse(event.data);
-                        
-                        if (message.type === 'answer') {
-                            // SDPアンサーを受信
-                            const answer = new RTCSessionDescription({
-                                type: 'answer',
-                                sdp: message.sdp
-                            });
-                            await peerConnection.setRemoteDescription(answer);
-                            console.log('Set remote description');
-                        } else if (message.type === 'ice-candidate' && message.candidate) {
-                            // ICE candidateを受信
-                            await peerConnection.addIceCandidate(
-                                new RTCIceCandidate(message.candidate)
-                            );
-                            console.log('Added ICE candidate');
-                        }
-                    } catch (error) {
-                        console.error('Error processing message:', error);
-                    }
-                };
-
-                ws.onerror = (error) => {
-                    console.error('WebSocket error:', error);
-                    showError('WebSocket接続エラー');
-                };
-
-                ws.onclose = () => {
-                    console.log('WebSocket closed');
-                    disconnect();
-                };
-
-                connectBtn.textContent = 'DISCONNECT';
-                connectBtn.classList.add('disconnect');
-                connectBtn.disabled = false;
-
-            } catch (error) {
-                console.error('Connection error:', error);
-                showError('接続エラー: ' + error.message);
-                connectBtn.disabled = false;
-            }
-        }
-
-        function disconnect() {
-            if (ws) {
-                ws.close();
-                ws = null;
-            }
-            if (peerConnection) {
-                peerConnection.close();
-                peerConnection = null;
-            }
-            if (videoElement.srcObject) {
-                videoElement.srcObject.getTracks().forEach(track => track.stop());
-                videoElement.srcObject = null;
-            }
-            
-            videoElement.style.display = 'none';
-            loadingElement.style.display = 'none';
-            infoMessage.style.display = 'block';
-            statusDot.classList.remove('connected');
-            statusDot.classList.remove('error');
-            statusText.textContent = 'DISCONNECTED';
-            connectBtn.textContent = 'CONNECT';
-            connectBtn.classList.remove('disconnect');
-        }
-
-        function showError(message) {
-            loadingElement.style.display = 'none';
-            videoElement.style.display = 'none';
-            statusDot.classList.add('error');
-            statusText.textContent = 'ERROR';
-            connectBtn.style.display = 'inline-block';
-            connectBtn.disabled = false;
-            connectBtn.textContent = 'RETRY';
-            connectBtn.classList.remove('disconnect');
-            
-            infoMessage.innerHTML = `
-                <h3>接続エラー</h3>
-                <p style="color: #dc2626;"><strong>${message}</strong></p>
-                <p>SafieのWebRTC接続に失敗しました。以下の対処法をお試しください:</p>
                 
-                <div class="highlight" style="margin-top: 20px;">
-                    <strong>対処法1: 再接続を試す</strong><br>
-                    下の「RETRY」ボタンをクリックして再接続してください。
-                </div>
+                safieIframe.src = decodedUrl;
+                
+                // iframeの読み込み完了を待つ
+                safieIframe.onload = () => {
+                    loadingElement.style.display = 'none';
+                    safieIframe.style.display = 'block';
+                };
 
-                <div class="highlight">
-                    <strong>対処法2: WebSocket URLを更新する</strong><br>
-                    WebSocket URLが古くなっている可能性があります。<br>
-                    管理者に連絡して環境変数を更新してください。
-                </div>
-
-                <div class="highlight">
-                    <strong>対処法3: Safie公式サイトから閲覧</strong><br>
-                    最も確実な方法として、Safie公式サイトから直接アクセスできます。
-                </div>
-
-                ${cameraUrl !== 'undefined' && cameraUrl ? `
-                <a href="${decodeURIComponent(cameraUrl)}" class="open-safie-btn" target="_blank">OPEN SAFIE DIRECTLY</a>
-                ` : ''}
+                // タイムアウト処理（10秒後に強制表示）
+                setTimeout(() => {
+                    loadingElement.style.display = 'none';
+                    safieIframe.style.display = 'block';
+                }, 10000);
+            });
+        } else {
+            openSafieBtn.style.display = 'none';
+            embedBtn.style.display = 'none';
+            infoMessage.innerHTML = `
+                <h3>設定エラー</h3>
+                <p style="color: #dc2626;">このカメラのURLが設定されていません。</p>
+                <p>管理者に連絡して、環境変数 <strong>SITE_X_URL</strong> を設定してください。</p>
             `;
-            infoMessage.style.display = 'block';
-            infoMessage.style.borderColor = '#dc2626';
         }
-
-        // ページを離れる時にクリーンアップ
-        window.addEventListener('beforeunload', () => {
-            disconnect();
-        });
     </script>
 </body>
 </html>
