@@ -48,19 +48,19 @@
             </div>
 
             <div class="tabs">
-                <button class="tab active" data-tab="list">LIST VIEW</button>
-                <button class="tab" data-tab="map">MAP VIEW</button>
+                <button class="tab active" data-tab="map">MAP VIEW</button>
+                <button class="tab" data-tab="list">LIST VIEW</button>
             </div>
 
-            <div class="tab-content active" id="listTab">
+            <div class="tab-content active" id="mapTab">
+                <div id="mapContainer"></div>
+            </div>
+
+            <div class="tab-content" id="listTab">
                 <div class="sites-grid" id="sitesContainer"></div>
                 <div class="no-results" id="noResults" style="display: none;">
                     NO MATCHING RECORDS
                 </div>
-            </div>
-
-            <div class="tab-content" id="mapTab">
-                <div id="mapContainer"></div>
             </div>
         </div>
     </div>
