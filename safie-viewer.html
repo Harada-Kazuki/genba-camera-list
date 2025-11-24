@@ -433,10 +433,12 @@
         // WebSocket URLが設定されている場合は自動入力
         if (wsUrl && wsUrl !== 'undefined') {
             wsUrlInput.value = decodeURIComponent(wsUrl);
-            // WebSocket URLがあれば説明を非表示にして自動接続の準備
+            // 自動接続を開始
             infoMessage.style.display = 'none';
-            connectBtn.textContent = 'AUTO CONNECT';
-            statusText.textContent = 'READY TO CONNECT';
+            connectBtn.style.display = 'none'; // ボタンを非表示
+            setTimeout(() => {
+                connect();
+            }, 500); // 0.5秒後に自動接続
         }
 
         if (cameraUrl && cameraUrl !== 'undefined') {
@@ -454,6 +456,7 @@
             if (ws && ws.readyState === WebSocket.OPEN) {
                 disconnect();
             } else {
+                infoMessage.style.display = 'none';
                 connect();
             }
         });
@@ -612,25 +615,40 @@
         function showError(message) {
             loadingElement.style.display = 'none';
             videoElement.style.display = 'none';
+            statusDot.classList.add('error');
+            statusText.textContent = 'ERROR';
+            connectBtn.style.display = 'inline-block';
+            connectBtn.disabled = false;
+            connectBtn.textContent = 'RETRY';
+            connectBtn.classList.remove('disconnect');
+            
             infoMessage.innerHTML = `
                 <h3>接続エラー</h3>
                 <p style="color: #dc2626;"><strong>${message}</strong></p>
-                <p>SafieのWebRTC接続には認証が必要です。以下を確認してください:</p>
-                <ul style="margin-left: 20px; margin-top: 10px; color: #808080;">
-                    <li>正しいWebSocket URLを入力しているか</li>
-                    <li>SafieアカウントでログインしているブラウザからURLを取得したか</li>
-                    <li>認証トークンが必要な場合は、Safie公式サイトからアクセス</li>
-                </ul>
+                <p>SafieのWebRTC接続に失敗しました。以下の対処法をお試しください:</p>
+                
                 <div class="highlight" style="margin-top: 20px;">
-                    <strong>推奨:</strong> より確実な方法として、Safie公式サイトから直接アクセスすることをお勧めします。
+                    <strong>対処法1: 再接続を試す</strong><br>
+                    下の「RETRY」ボタンをクリックして再接続してください。
                 </div>
-                <a href="${cameraUrl !== 'undefined' ? decodeURIComponent(cameraUrl) : 'https://app.safie.link'}" class="open-safie-btn">OPEN SAFIE DIRECTLY</a>
+
+                <div class="highlight">
+                    <strong>対処法2: WebSocket URLを更新する</strong><br>
+                    WebSocket URLが古くなっている可能性があります。<br>
+                    管理者に連絡して環境変数を更新してください。
+                </div>
+
+                <div class="highlight">
+                    <strong>対処法3: Safie公式サイトから閲覧</strong><br>
+                    最も確実な方法として、Safie公式サイトから直接アクセスできます。
+                </div>
+
+                ${cameraUrl !== 'undefined' && cameraUrl ? `
+                <a href="${decodeURIComponent(cameraUrl)}" class="open-safie-btn" target="_blank">OPEN SAFIE DIRECTLY</a>
+                ` : ''}
             `;
             infoMessage.style.display = 'block';
             infoMessage.style.borderColor = '#dc2626';
-            statusDot.classList.add('error');
-            statusText.textContent = 'ERROR';
-            connectBtn.disabled = false;
         }
 
         // ページを離れる時にクリーンアップ
