@@ -106,15 +106,11 @@ function renderSites(sites) {
         
         // ビューアーURLを構築
         let viewerUrl;
-        if (isSafie) {
-            viewerUrl = `safie-viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}`;
-            if (site.url) {
-                viewerUrl += `&url=${encodeURIComponent(site.url)}`;
-            }
-            if (site.wsUrl) {
-                viewerUrl += `&wsUrl=${encodeURIComponent(site.wsUrl)}`;
-            }
+        if (isSafie && site.url) {
+            // Safieカメラの場合は直接URLに飛ばす
+            viewerUrl = site.url;
         } else {
+            // 通常カメラは従来通りviewer.htmlへ
             viewerUrl = `viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}`;
         }
         
@@ -122,7 +118,6 @@ function renderSites(sites) {
         <div class="site-card">
             <div class="site-header">
                 <div class="site-name">${site.name}</div>
-                ${isSafie ? '<span style="font-size: 10px; color: #22c55e; margin-left: 10px; background: rgba(34, 197, 94, 0.1); padding: 3px 8px; border: 1px solid #22c55e;">[SAFIE LIVE]</span>' : ''}
             </div>
             <div class="site-body">
                 <div class="site-info">
@@ -141,9 +136,9 @@ function renderSites(sites) {
                     </div>
                     ` : ''}
                 </div>
-                ${(site.url || site.wsUrl || !isSafie) ? `
-                <a href="${viewerUrl}" class="open-link">
-                    ${isSafie ? 'OPEN LIVE STREAM' : 'OPEN CAMERA'}
+                ${(site.url || !isSafie) ? `
+                <a href="${viewerUrl}" class="open-link" ${isSafie ? 'target="_blank" rel="noopener noreferrer"' : ''}>
+                    OPEN CAMERA
                 </a>
                 ` : ''}
             </div>
@@ -177,15 +172,11 @@ function initMap() {
             
             // ビューアーURLを構築
             let viewerUrl;
-            if (isSafie) {
-                viewerUrl = `safie-viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}`;
-                if (site.url) {
-                    viewerUrl += `&url=${encodeURIComponent(site.url)}`;
-                }
-                if (site.wsUrl) {
-                    viewerUrl += `&wsUrl=${encodeURIComponent(site.wsUrl)}`;
-                }
+            if (isSafie && site.url) {
+                // Safieカメラの場合は直接URLに飛ばす
+                viewerUrl = site.url;
             } else {
+                // 通常カメラは従来通りviewer.htmlへ
                 viewerUrl = `viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}`;
             }
 
@@ -201,7 +192,7 @@ function initMap() {
             // ポップアップ内容
             const popupContent = `
                 <div class="popup-content">
-                    <div class="popup-title">${site.name}${isSafie ? ' <span style="font-size: 9px; color: #22c55e; background: rgba(34, 197, 94, 0.1); padding: 2px 6px; border: 1px solid #22c55e;">[SAFIE LIVE]</span>' : ''}</div>
+                    <div class="popup-title">${site.name}</div>
                     <div class="popup-info">
                         ${site.id ? `
                         <div class="popup-info-item">
@@ -216,9 +207,9 @@ function initMap() {
                         </div>
                         ` : ''}
                     </div>
-                    ${(site.url || site.wsUrl || !isSafie) ? `
-                    <a href="${viewerUrl}" class="popup-btn">
-                        ${isSafie ? 'OPEN LIVE STREAM' : 'OPEN CAMERA'}
+                    ${(site.url || !isSafie) ? `
+                    <a href="${viewerUrl}" class="popup-btn" ${isSafie ? 'target="_blank" rel="noopener noreferrer"' : ''}>
+                        OPEN CAMERA
                     </a>
                     ` : ''}
                 </div>
