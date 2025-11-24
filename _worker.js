@@ -80,6 +80,7 @@ export default {
         while (env[`SITE_${index}_NAME`]) {
           const wsUrl = env[`SITE_${index}_WS_URL`] || '';
           const url = env[`SITE_${index}_URL`] || '';
+          const redirectUrl = env[`SITE_${index}_REDIRECT_URL`] || '';
           const isSafie = wsUrl.includes('safie.link') || url.includes('safie.link');
           
           sites.push({
@@ -88,6 +89,7 @@ export default {
             password: env[`SITE_${index}_PASSWORD`] || '',
             url: url,
             wsUrl: wsUrl,
+            redirectUrl: redirectUrl,
             lat: parseFloat(env[`SITE_${index}_LAT`]) || null,
             lng: parseFloat(env[`SITE_${index}_LNG`]) || null,
             isSafie: isSafie
