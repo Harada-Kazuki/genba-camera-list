@@ -118,6 +118,12 @@
             font-size: 10px;
             letter-spacing: 1px;
             text-transform: uppercase;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
         }
 
         .video-container {
@@ -130,94 +136,199 @@
             justify-content: center;
         }
 
-        .info-message {
+        .content-wrapper {
             text-align: center;
-            max-width: 600px;
-            padding: 0 20px;
+            max-width: 700px;
+            padding: 0 30px;
         }
 
-        .loading-animation {
-            width: 80px;
-            height: 80px;
-            margin: 0 auto 30px;
+        .icon-wrapper {
+            width: 120px;
+            height: 120px;
+            margin: 0 auto 40px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .icon-circle {
+            width: 100%;
+            height: 100%;
+            border: 3px solid #d4d4d4;
+            border-radius: 50%;
+            position: absolute;
+            animation: ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+        }
+
+        .icon-circle:nth-child(2) {
+            animation-delay: 0.5s;
+        }
+
+        .icon-circle:nth-child(3) {
+            animation-delay: 1s;
+        }
+
+        @keyframes ping {
+            0% {
+                transform: scale(1);
+                opacity: 1;
+            }
+            75%, 100% {
+                transform: scale(1.5);
+                opacity: 0;
+            }
+        }
+
+        .icon-inner {
+            font-size: 48px;
+            z-index: 1;
+            filter: drop-shadow(0 0 10px rgba(212, 212, 212, 0.5));
+        }
+
+        .main-title {
+            color: #d4d4d4;
+            font-size: 24px;
+            font-weight: 900;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            margin-bottom: 15px;
+            text-shadow: 0 0 20px rgba(212, 212, 212, 0.3);
+        }
+
+        .subtitle {
+            color: #808080;
+            font-size: 13px;
+            letter-spacing: 2px;
+            margin-bottom: 40px;
+            line-height: 1.8;
+        }
+
+        .action-button {
+            display: inline-block;
+            padding: 20px 60px;
+            background: #d4d4d4;
+            color: #0a0a0a;
+            text-decoration: none;
+            font-weight: 900;
+            font-size: 14px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 0 30px rgba(212, 212, 212, 0.3);
+        }
+
+        .action-button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+            transition: left 0.5s;
+        }
+
+        .action-button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 0 40px rgba(212, 212, 212, 0.5);
+        }
+
+        .action-button:hover::before {
+            left: 100%;
+        }
+
+        .action-button:active {
+            transform: translateY(-1px);
+        }
+
+        .info-box {
+            background: rgba(20, 20, 20, 0.8);
+            border: 1px solid #404040;
+            border-left: 3px solid #22c55e;
+            padding: 20px 25px;
+            margin-top: 40px;
+            text-align: left;
+            font-size: 11px;
+            letter-spacing: 1px;
+            color: #808080;
+            line-height: 1.8;
+        }
+
+        .info-box-title {
+            color: #22c55e;
+            font-weight: 700;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+            letter-spacing: 2px;
+        }
+
+        .info-list {
+            margin-top: 15px;
+            padding-left: 20px;
+        }
+
+        .info-list li {
+            margin-bottom: 8px;
             position: relative;
         }
 
-        .loading-circle {
-            width: 100%;
-            height: 100%;
-            border: 3px solid #404040;
-            border-top: 3px solid #d4d4d4;
-            border-radius: 50%;
-            animation: spin 1s linear infinite;
-        }
-
-        @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-        }
-
-        .status-text {
+        .info-list li::before {
+            content: '▹';
+            position: absolute;
+            left: -15px;
             color: #d4d4d4;
-            font-size: 18px;
-            font-weight: 700;
-            letter-spacing: 3px;
-            text-transform: uppercase;
-            margin-bottom: 20px;
-            animation: blink 1.5s infinite;
         }
 
-        @keyframes blink {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.5; }
-        }
-
-        .info-text {
-            color: #808080;
-            font-size: 12px;
+        .keyboard-hint {
+            margin-top: 30px;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid #2a2a2a;
+            font-size: 10px;
+            color: #555;
             letter-spacing: 1px;
-            line-height: 1.8;
-            margin-bottom: 30px;
         }
 
-        .countdown {
-            font-size: 48px;
-            font-weight: 900;
-            color: #d4d4d4;
-            margin: 20px 0;
-            text-shadow: 0 0 20px rgba(212, 212, 212, 0.5);
-        }
-
-        .manual-link {
+        .keyboard-hint kbd {
             display: inline-block;
-            padding: 15px 40px;
-            background: transparent;
-            color: #d4d4d4;
-            border: 1px solid #404040;
-            text-decoration: none;
-            font-weight: 500;
-            font-size: 11px;
-            letter-spacing: 2px;
-            text-transform: uppercase;
-            transition: all 0.3s;
-            margin-top: 10px;
-        }
-
-        .manual-link:hover {
-            border-color: #d4d4d4;
-            box-shadow: 0 0 10px rgba(212, 212, 212, 0.3);
-            background: rgba(212, 212, 212, 0.05);
+            padding: 3px 8px;
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 3px;
+            font-family: 'Orbitron', monospace;
+            color: #808080;
+            font-size: 10px;
+            margin: 0 3px;
         }
 
         .error-message {
             background: rgba(220, 38, 38, 0.1);
             border: 2px solid #dc2626;
+            border-left: 5px solid #dc2626;
             color: #dc2626;
             padding: 30px;
             font-size: 12px;
             letter-spacing: 2px;
             text-transform: uppercase;
-            max-width: 500px;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .error-title {
+            font-size: 16px;
+            font-weight: 900;
+            margin-bottom: 15px;
+        }
+
+        .error-detail {
+            font-size: 10px;
+            color: #808080;
+            margin-top: 15px;
+            text-transform: none;
+            letter-spacing: 1px;
         }
 
         @media (max-width: 768px) {
@@ -236,12 +347,36 @@
                 font-size: 12px;
             }
 
-            .countdown {
+            .content-wrapper {
+                padding: 0 20px;
+            }
+
+            .icon-wrapper {
+                width: 90px;
+                height: 90px;
+                margin-bottom: 30px;
+            }
+
+            .icon-inner {
                 font-size: 36px;
             }
 
-            .info-message {
-                padding: 0 15px;
+            .main-title {
+                font-size: 20px;
+            }
+
+            .subtitle {
+                font-size: 11px;
+            }
+
+            .action-button {
+                padding: 18px 40px;
+                font-size: 12px;
+            }
+
+            .info-box {
+                padding: 15px 20px;
+                font-size: 10px;
             }
         }
     </style>
@@ -258,23 +393,54 @@
     </div>
 
     <div class="video-container">
-        <div class="info-message" id="infoMessage">
-            <div class="loading-animation">
-                <div class="loading-circle"></div>
+        <div class="content-wrapper" id="contentWrapper">
+            <!-- 正常時のコンテンツ -->
+            <div id="normalContent">
+                <div class="icon-wrapper">
+                    <div class="icon-circle"></div>
+                    <div class="icon-circle"></div>
+                    <div class="icon-circle"></div>
+                    <div class="icon-inner">📹</div>
+                </div>
+
+                <div class="main-title">SAFIE LIVE STREAM</div>
+                <div class="subtitle">
+                    このカメラはSafieクラウドサービスで配信されています<br>
+                    下のボタンをクリックして映像を表示します
+                </div>
+
+                <a href="#" class="action-button" id="openSafieBtn" target="_blank">
+                    OPEN SAFIE VIEWER →
+                </a>
+
+                <div class="info-box">
+                    <div class="info-box-title">📌 Safieについて</div>
+                    Safieは高品質なクラウド録画サービスです
+                    <ul class="info-list">
+                        <li>リアルタイム映像の視聴</li>
+                        <li>過去の録画映像の再生</li>
+                        <li>高度なセキュリティ保護</li>
+                    </ul>
+                </div>
+
+                <div class="keyboard-hint">
+                    💡 TIP: <kbd>Ctrl</kbd> + クリックで新しいタブで開きます
+                </div>
             </div>
-            
-            <div class="status-text">REDIRECTING TO SAFIE...</div>
-            
-            <div class="countdown" id="countdown">3</div>
-            
-            <div class="info-text">
-                新しいタブでSafie公式ページを開きます<br>
-                ポップアップがブロックされた場合は下のボタンをクリックしてください
+
+            <!-- エラー時のコンテンツ -->
+            <div id="errorContent" style="display: none;">
+                <div class="error-message">
+                    <div class="error-title">⚠ 設定エラー</div>
+                    このカメラのURLが設定されていません
+                    <div class="error-detail">
+                        管理者に連絡して、環境変数 SITE_X_URL を設定してください
+                    </div>
+                </div>
+                <a href="index.html" class="action-button" style="margin-top: 30px; display: inline-block; background: transparent; border: 2px solid #404040; color: #d4d4d4;">
+                    ← カメラリストに戻る
+                </a>
             </div>
-            
-            <a href="#" class="manual-link" id="manualLink" target="_blank">
-                手動で開く →
-            </a>
         </div>
     </div>
 
@@ -284,9 +450,9 @@
         const cameraUrl = urlParams.get('url');
 
         const cameraNameElement = document.getElementById('cameraName');
-        const infoMessage = document.getElementById('infoMessage');
-        const countdownElement = document.getElementById('countdown');
-        const manualLink = document.getElementById('manualLink');
+        const openSafieBtn = document.getElementById('openSafieBtn');
+        const normalContent = document.getElementById('normalContent');
+        const errorContent = document.getElementById('errorContent');
 
         if (cameraName) {
             cameraNameElement.textContent = decodeURIComponent(cameraName);
@@ -294,69 +460,41 @@
 
         if (cameraUrl && cameraUrl !== 'undefined') {
             const decodedUrl = decodeURIComponent(cameraUrl);
-            manualLink.href = decodedUrl;
+            openSafieBtn.href = decodedUrl;
 
-            // カウントダウンして自動で開く
-            let countdown = 3;
-            countdownElement.textContent = countdown;
-
-            const countdownInterval = setInterval(() => {
-                countdown--;
-                if (countdown > 0) {
-                    countdownElement.textContent = countdown;
-                } else {
-                    clearInterval(countdownInterval);
-                    
-                    // 新しいタブで開く
-                    const newWindow = window.open(decodedUrl, '_blank');
-                    
-                    // ポップアップブロックされた場合の処理
-                    if (!newWindow || newWindow.closed || typeof newWindow.closed === 'undefined') {
-                        infoMessage.innerHTML = `
-                            <div class="status-text" style="color: #f59e0b; animation: none;">
-                                ポップアップがブロックされました
-                            </div>
-                            <div class="info-text" style="margin-top: 20px;">
-                                ブラウザがポップアップをブロックしています。<br>
-                                下のボタンをクリックしてSafieを開いてください。
-                            </div>
-                            <a href="${decodedUrl}" class="manual-link" target="_blank" style="display: inline-block; margin-top: 20px; padding: 18px 50px; font-size: 13px; background: #d4d4d4; color: #0a0a0a; border: none; font-weight: 700;">
-                                SAFIE を開く →
-                            </a>
-                        `;
-                    } else {
-                        // 成功した場合
-                        infoMessage.innerHTML = `
-                            <div class="status-text" style="color: #22c55e; animation: none;">
-                                ✓ SAFIE を開きました
-                            </div>
-                            <div class="info-text" style="margin-top: 20px;">
-                                新しいタブでSafieが開きました。<br>
-                                このページは閉じても構いません。
-                            </div>
-                            <a href="index.html" class="manual-link" style="display: inline-block; margin-top: 20px;">
-                                ← カメラリストに戻る
-                            </a>
-                        `;
-                    }
-                }
-            }, 1000);
+            // クリック時のフィードバック
+            openSafieBtn.addEventListener('click', function(e) {
+                // ボタンのテキストを一時的に変更
+                const originalText = this.textContent;
+                this.textContent = '✓ OPENING...';
+                this.style.background = '#22c55e';
+                
+                setTimeout(() => {
+                    this.textContent = originalText;
+                    this.style.background = '#d4d4d4';
+                }, 1500);
+            });
 
         } else {
             // URLが設定されていない場合
-            infoMessage.innerHTML = `
-                <div class="error-message">
-                    <div style="font-size: 16px; margin-bottom: 15px;">⚠ 設定エラー</div>
-                    このカメラのURLが設定されていません<br>
-                    <div style="font-size: 10px; margin-top: 15px; color: #808080;">
-                        環境変数 SITE_X_URL を確認してください
-                    </div>
-                </div>
-                <a href="index.html" class="manual-link" style="display: inline-block; margin-top: 30px;">
-                    ← カメラリストに戻る
-                </a>
-            `;
+            normalContent.style.display = 'none';
+            errorContent.style.display = 'block';
         }
+
+        // キーボードショートカット: Sキーで開く
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 's' || e.key === 'S') {
+                if (openSafieBtn.href && openSafieBtn.href !== '#') {
+                    window.open(openSafieBtn.href, '_blank');
+                    openSafieBtn.textContent = '✓ OPENING...';
+                    openSafieBtn.style.background = '#22c55e';
+                    setTimeout(() => {
+                        openSafieBtn.textContent = 'OPEN SAFIE VIEWER →';
+                        openSafieBtn.style.background = '#d4d4d4';
+                    }, 1500);
+                }
+            }
+        });
     </script>
 </body>
 </html>
