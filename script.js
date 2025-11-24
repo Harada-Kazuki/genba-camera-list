@@ -98,10 +98,31 @@ function renderSites(sites) {
     }
 
     noResults.style.display = 'none';
-    container.innerHTML = sites.map(site => `
+    container.innerHTML = sites.map(site => {
+        // Safieカメラかどうかを判定
+        const isSafie = site.isSafie || 
+                       (site.wsUrl && site.wsUrl.trim() !== '') || 
+                       (site.url && site.url.includes('safie.link'));
+        
+        // ビューアーURLを構築
+        let viewerUrl;
+        if (isSafie) {
+            viewerUrl = `safie-viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}`;
+            if (site.url) {
+                viewerUrl += `&url=${encodeURIComponent(site.url)}`;
+            }
+            if (site.wsUrl) {
+                viewerUrl += `&wsUrl=${encodeURIComponent(site.wsUrl)}`;
+            }
+        } else {
+            viewerUrl = `viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}`;
+        }
+        
+        return `
         <div class="site-card">
             <div class="site-header">
                 <div class="site-name">${site.name}</div>
+                ${isSafie ? '<span style="font-size: 10px; color: #22c55e; margin-left: 10px; background: rgba(34, 197, 94, 0.1); padding: 3px 8px; border: 1px solid #22c55e;">[SAFIE LIVE]</span>' : ''}
             </div>
             <div class="site-body">
                 <div class="site-info">
@@ -109,25 +130,26 @@ function renderSites(sites) {
                     <div class="info-item">
                         <span class="info-label">ID</span>
                         <span class="info-value">${site.id}</span>
-                        <button class="copy-btn" onclick="copyToClipboard('${site.id}')">COPY</button>
+                        <button class="copy-btn" onclick="copyToClipboard('${site.id.replace(/'/g, "\\'")}')">COPY</button>
                     </div>
                     ` : ''}
                     ${site.password ? `
                     <div class="info-item">
                         <span class="info-label">PASS</span>
                         <span class="info-value">${site.password}</span>
-                        <button class="copy-btn" onclick="copyToClipboard('${site.password}')">COPY</button>
+                        <button class="copy-btn" onclick="copyToClipboard('${site.password.replace(/'/g, "\\'")}')">COPY</button>
                     </div>
                     ` : ''}
                 </div>
-                ${site.url ? `
-                <a href="viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}" class="open-link">
-                    OPEN CAMERA
+                ${(site.url || site.wsUrl || !isSafie) ? `
+                <a href="${viewerUrl}" class="open-link">
+                    ${isSafie ? 'OPEN LIVE STREAM' : 'OPEN CAMERA'}
                 </a>
                 ` : ''}
             </div>
         </div>
-    `).join('');
+        `;
+    }).join('');
 }
 
 function initMap() {
@@ -149,6 +171,24 @@ function initMap() {
     allSites.forEach(site => {
         // lat, lng が設定されている場合のみマーカーを追加
         if (site.lat && site.lng) {
+            const isSafie = site.isSafie || 
+                           (site.wsUrl && site.wsUrl.trim() !== '') || 
+                           (site.url && site.url.includes('safie.link'));
+            
+            // ビューアーURLを構築
+            let viewerUrl;
+            if (isSafie) {
+                viewerUrl = `safie-viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}`;
+                if (site.url) {
+                    viewerUrl += `&url=${encodeURIComponent(site.url)}`;
+                }
+                if (site.wsUrl) {
+                    viewerUrl += `&wsUrl=${encodeURIComponent(site.wsUrl)}`;
+                }
+            } else {
+                viewerUrl = `viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}`;
+            }
+
             const marker = L.marker([site.lat, site.lng], {
                 icon: L.divIcon({
                     className: 'custom-marker',
@@ -161,7 +201,7 @@ function initMap() {
             // ポップアップ内容
             const popupContent = `
                 <div class="popup-content">
-                    <div class="popup-title">${site.name}</div>
+                    <div class="popup-title">${site.name}${isSafie ? ' <span style="font-size: 9px; color: #22c55e; background: rgba(34, 197, 94, 0.1); padding: 2px 6px; border: 1px solid #22c55e;">[SAFIE LIVE]</span>' : ''}</div>
                     <div class="popup-info">
                         ${site.id ? `
                         <div class="popup-info-item">
@@ -176,9 +216,9 @@ function initMap() {
                         </div>
                         ` : ''}
                     </div>
-                    ${site.url ? `
-                    <a href="viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}" class="popup-btn">
-                        OPEN CAMERA
+                    ${(site.url || site.wsUrl || !isSafie) ? `
+                    <a href="${viewerUrl}" class="popup-btn">
+                        ${isSafie ? 'OPEN LIVE STREAM' : 'OPEN CAMERA'}
                     </a>
                     ` : ''}
                 </div>
