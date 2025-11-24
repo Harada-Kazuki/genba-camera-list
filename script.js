@@ -2,6 +2,7 @@ let allSites = [];
 let authToken = null;
 let map = null;
 let markers = [];
+let selectedCameras = [];
 
 function saveToken(token) {
     localStorage.setItem('authToken', token);
@@ -107,6 +108,7 @@ function renderSites(sites) {
         // ビューアーURLを構築（優先順位: REDIRECT_URL > URL > デフォルトviewer.html）
         let viewerUrl;
         let isExternalLink = false;
+        let canAddToMultiView = false;
         
         if (site.redirectUrl && site.redirectUrl.trim() !== '') {
             // REDIRECT_URLが設定されている場合は最優先
@@ -120,12 +122,20 @@ function renderSites(sites) {
             // 通常カメラは従来通りviewer.htmlへ
             viewerUrl = `viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}`;
             isExternalLink = false;
+            canAddToMultiView = true;
         }
         
+        const isSelected = selectedCameras.some(cam => cam.id === site.id);
+        
         return `
-        <div class="site-card">
+        <div class="site-card ${isSelected ? 'selected' : ''}">
             <div class="site-header">
                 <div class="site-name">${site.name}</div>
+                ${canAddToMultiView ? `
+                <button class="select-btn ${isSelected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', event)">
+                    ${isSelected ? '✓ SELECTED' : '+ SELECT'}
+                </button>
+                ` : ''}
             </div>
             <div class="site-body">
                 <div class="site-info">
@@ -153,6 +163,8 @@ function renderSites(sites) {
         </div>
         `;
     }).join('');
+    
+    updateMultiViewButton();
 }
 
 function initMap() {
@@ -247,8 +259,9 @@ function copyToClipboard(text) {
     });
 }
 
-function showToast() {
+function showToast(message = 'COPIED TO CLIPBOARD') {
     const toast = document.getElementById('toast');
+    toast.textContent = message;
     toast.classList.add('show');
     setTimeout(() => {
         toast.classList.remove('show');
@@ -304,6 +317,51 @@ document.querySelectorAll('.tab').forEach(tab => {
     });
 });
 
+function toggleCameraSelection(cameraId, cameraName, event) {
+    event.preventDefault();
+    event.stopPropagation();
+    
+    const index = selectedCameras.findIndex(cam => cam.id === cameraId);
+    
+    if (index > -1) {
+        // 既に選択されている場合は削除
+        selectedCameras.splice(index, 1);
+    } else {
+        // 最大4つまで選択可能
+        if (selectedCameras.length >= 4) {
+            showToast('最大4つまで選択できます');
+            return;
+        }
+        selectedCameras.push({ id: cameraId, name: cameraName });
+    }
+    
+    renderSites(allSites.filter(site => 
+        site.name.toLowerCase().includes(document.getElementById('searchInput').value.toLowerCase())
+    ));
+}
+
+function updateMultiViewButton() {
+    const existingBtn = document.getElementById('multiViewBtn');
+    if (existingBtn) {
+        existingBtn.remove();
+    }
+    
+    if (selectedCameras.length > 0) {
+        const btn = document.createElement('button');
+        btn.id = 'multiViewBtn';
+        btn.className = 'multi-view-btn';
+        btn.innerHTML = `VIEW ${selectedCameras.length} CAMERAS`;
+        btn.onclick = openMultiView;
+        document.querySelector('.header').appendChild(btn);
+    }
+}
+
+function openMultiView() {
+    const cameraIds = selectedCameras.map(cam => cam.id).join(',');
+    const cameraNames = selectedCameras.map(cam => cam.name).join(',');
+    window.location.href = `multi-viewer.html?ids=${encodeURIComponent(cameraIds)}&names=${encodeURIComponent(cameraNames)}`;
+}
+
 function showLoginView() {
     document.getElementById('loginView').style.display = 'flex';
     document.getElementById('sitesView').style.display = 'none';
@@ -320,6 +378,8 @@ function showSitesView() {
         const success = await loadSites();
         if (success) {
             showSitesView();
+            // マップビューをデフォルトで表示
+            document.querySelector('.tab[data-tab="map"]').click();
         } else {
             clearToken();
             showLoginView();
