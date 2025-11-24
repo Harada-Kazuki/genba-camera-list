@@ -5,8 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>現場カメラリスト - ACCESS TERMINAL</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
-    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -41,38 +39,20 @@
         <!-- サイト一覧画面 -->
         <div class="sites-view" id="sitesView">
             <div class="header">
-                <div class="header-left">
-                    <h1>CAMERA DATABASE</h1>
-                    <div class="camera-count" id="cameraCount">0 CAMERAS</div>
-                </div>
+                <h1>CAMERA DATABASE</h1>
                 <button class="logout-btn" id="logoutBtn">LOGOUT</button>
             </div>
             
             <div class="search-box">
                 <input type="search" id="searchInput" placeholder="SEARCH LOCATION...">
-                <button class="clear-search" id="clearSearch" style="display: none;">✕</button>
             </div>
 
             <div class="tabs">
-                <button class="tab active" data-tab="map">
-                    <span class="tab-icon"></span>
-                    <span>MAP VIEW</span>
-                </button>
-                <button class="tab" data-tab="list">
-                    <span class="tab-icon"></span>
-                    <span>LIST VIEW</span>
-                </button>
+                <button class="tab active" data-tab="map">MAP VIEW</button>
+                <button class="tab" data-tab="list">LIST VIEW</button>
             </div>
 
             <div class="tab-content active" id="mapTab">
-                <div class="map-controls">
-                    <button class="map-control-btn" id="fitBoundsBtn" title="すべてのカメラを表示">
-                        <span></span> FIT ALL
-                    </button>
-                    <button class="map-control-btn" id="myLocationBtn" title="現在地を表示">
-                        <span>📍</span> MY LOCATION
-                    </button>
-                </div>
                 <div id="mapContainer"></div>
             </div>
 
@@ -88,7 +68,6 @@
     <div class="toast" id="toast">COPIED TO CLIPBOARD</div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
     <script src="script.js"></script>
 </body>
 </html>
