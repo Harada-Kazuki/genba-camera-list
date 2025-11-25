@@ -466,7 +466,7 @@ document.getElementById('myLocationBtn')?.addEventListener('click', () => {
                     iconSize: [30, 30],
                     iconAnchor: [15, 15]
                 })
-            }).addTo(map).bindPopup('YOUR LOCATION').openPopup();
+            }).addTo(map).bindPopup('現在地').openPopup();
         }, (error) => {
             showToast('位置情報の取得に失敗しました');
         });
@@ -620,3 +620,4 @@ function showSitesView() {
         }
     }
 })();
+
