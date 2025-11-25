@@ -74,6 +74,19 @@ export default {
           });
         }
         
+        // カメラ方向画像URLを取得
+        const cameraDirectionImages = {
+          'default': env.CAMERA_ICON_DEFAULT || '',
+          'n': env.CAMERA_ICON_N || '',
+          'ne': env.CAMERA_ICON_NE || '',
+          'e': env.CAMERA_ICON_E || '',
+          'se': env.CAMERA_ICON_SE || '',
+          's': env.CAMERA_ICON_S || '',
+          'sw': env.CAMERA_ICON_SW || '',
+          'w': env.CAMERA_ICON_W || '',
+          'nw': env.CAMERA_ICON_NW || ''
+        };
+        
         const sites = [];
         let index = 1;
         
@@ -81,6 +94,7 @@ export default {
           const wsUrl = env[`SITE_${index}_WS_URL`] || '';
           const url = env[`SITE_${index}_URL`] || '';
           const redirectUrl = env[`SITE_${index}_REDIRECT_URL`] || '';
+          const direction = env[`SITE_${index}_DIRECTION`] || '';
           const isSafie = wsUrl.includes('safie.link') || url.includes('safie.link');
           
           sites.push({
@@ -92,6 +106,7 @@ export default {
             redirectUrl: redirectUrl,
             lat: parseFloat(env[`SITE_${index}_LAT`]) || null,
             lng: parseFloat(env[`SITE_${index}_LNG`]) || null,
+            direction: direction,
             isSafie: isSafie
           });
           index++;
@@ -99,7 +114,8 @@ export default {
         
         return new Response(JSON.stringify({ 
           success: true, 
-          sites 
+          sites,
+          cameraDirectionImages
         }), {
           headers: {
             'Content-Type': 'application/json',
