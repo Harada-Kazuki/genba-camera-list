@@ -238,7 +238,7 @@ async function initMap() {
                 iconSize: [30, 30],
                 iconAnchor: [15, 15]
             })
-        }).addTo(map).bindPopup('YOUR LOCATION');
+        }).addTo(map).bindPopup('現在地');
     }
 
     markers = [];
@@ -620,4 +620,5 @@ function showSitesView() {
         }
     }
 })();
+
 
