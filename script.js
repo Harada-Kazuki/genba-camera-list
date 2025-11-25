@@ -3,6 +3,7 @@ let authToken = null;
 let map = null;
 let markers = [];
 let selectedCameras = [];
+let userLocationMarker = null;
 
 // カメラ方向の画像URL（環境変数から取得）
 let cameraDirectionImages = {};
@@ -50,6 +51,12 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
             saveToken(data.token);
             await loadSites();
             showSitesView();
+            // ログイン後すぐにマップを初期化
+            setTimeout(() => {
+                if (map) {
+                    map.invalidateSize();
+                }
+            }, 100);
         } else {
             errorElement.classList.add('show');
             document.getElementById('loginPassword').value = '';
@@ -184,14 +191,34 @@ function getCameraIconUrl(direction) {
     return cameraDirectionImages[normalizedDirection] || cameraDirectionImages['default'] || null;
 }
 
-function initMap() {
+async function initMap() {
     if (map) {
         map.remove();
     }
 
+    // デフォルト位置
+    let initialLat = 35.1624038;
+    let initialLng = 136.9331657;
+    let initialZoom = 9;
+
+    // 現在位置を取得を試みる
+    try {
+        const position = await new Promise((resolve, reject) => {
+            navigator.geolocation.getCurrentPosition(resolve, reject, {
+                timeout: 5000,
+                enableHighAccuracy: false
+            });
+        });
+        initialLat = position.coords.latitude;
+        initialLng = position.coords.longitude;
+        initialZoom = 13;
+    } catch (error) {
+        console.log('位置情報取得失敗、デフォルト位置を使用:', error);
+    }
+
     map = L.map('mapContainer', {
         zoomControl: false
-    }).setView([35.1624038, 136.9331657], 9);
+    }).setView([initialLat, initialLng], initialZoom);
 
     L.control.zoom({
         position: 'bottomright'
@@ -201,6 +228,18 @@ function initMap() {
         attribution: '© OpenStreetMap contributors',
         maxZoom: 19
     }).addTo(map);
+
+    // 現在位置マーカーを追加
+    if (initialZoom === 13) {
+        userLocationMarker = L.marker([initialLat, initialLng], {
+            icon: L.divIcon({
+                className: 'my-location-marker',
+                html: '<div class="location-pulse">📍</div>',
+                iconSize: [30, 30],
+                iconAnchor: [15, 15]
+            })
+        }).addTo(map).bindPopup('YOUR LOCATION');
+    }
 
     markers = [];
     allSites.forEach(site => {
@@ -240,7 +279,7 @@ function initMap() {
             } else {
                 markerIcon = L.divIcon({
                     className: `custom-marker ${isSelected ? 'selected' : ''}`,
-                    html: '<div class="camera-marker">CAM</div>',
+                    html: '<div class="camera-marker">📹</div>',
                     iconSize: [40, 40],
                     iconAnchor: [20, 20]
                 });
@@ -272,7 +311,7 @@ function initMap() {
                     </div>
                     ${canAddToMultiView ? `
                     <button class="popup-select-btn ${isSelected ? 'active' : ''}" onclick="toggleCameraSelectionFromMap('${site.id}', '${site.name.replace(/'/g, "\\'")}', event)">
-                        ${isSelected ? 'SELECTED' : 'SELECT FOR MULTI VIEW'}
+                        ${isSelected ? '✓ SELECTED' : 'SELECT FOR MULTI VIEW'}
                     </button>
                     ` : ''}
                     ${(site.redirectUrl || site.url || !isSafie) ? `
@@ -314,7 +353,7 @@ function updateMarkerIcons() {
         } else {
             markerIcon = L.divIcon({
                 className: `custom-marker ${isSelected ? 'selected' : ''}`,
-                html: '<div class="camera-marker">CAM</div>',
+                html: '<div class="camera-marker">📹</div>',
                 iconSize: [40, 40],
                 iconAnchor: [20, 20]
             });
@@ -360,7 +399,7 @@ function updateMarkerIcons() {
                         ` : ''}
                     </div>
                     <button class="popup-select-btn ${isSelected ? 'active' : ''}" onclick="toggleCameraSelectionFromMap('${site.id}', '${site.name.replace(/'/g, "\\'")}', event)">
-                        ${isSelected ? 'SELECTED' : 'SELECT FOR MULTI VIEW'}
+                        ${isSelected ? '✓ SELECTED' : 'SELECT FOR MULTI VIEW'}
                     </button>
                     ${(site.redirectUrl || site.url || !isSafie) ? `
                     <a href="${viewerUrl}" class="popup-btn" ${isExternalLink ? 'target="_blank" rel="noopener noreferrer"' : ''}>
@@ -416,10 +455,14 @@ document.getElementById('myLocationBtn')?.addEventListener('click', () => {
             const lng = position.coords.longitude;
             map.setView([lat, lng], 13);
             
-            L.marker([lat, lng], {
+            if (userLocationMarker) {
+                userLocationMarker.remove();
+            }
+            
+            userLocationMarker = L.marker([lat, lng], {
                 icon: L.divIcon({
                     className: 'my-location-marker',
-                    html: '<div class="location-pulse">YOU</div>',
+                    html: '<div class="location-pulse">📍</div>',
                     iconSize: [30, 30],
                     iconAnchor: [15, 15]
                 })
@@ -541,7 +584,7 @@ function updateMultiViewButton() {
         const btn = document.createElement('button');
         btn.id = 'multiViewBtn';
         btn.className = 'multi-view-btn';
-        btn.innerHTML = `VIEW ${selectedCameras.length} CAMERAS`;
+        btn.innerHTML = `<span class="multi-view-icon">▶</span> VIEW ${selectedCameras.length} CAMERA${selectedCameras.length > 1 ? 'S' : ''}`;
         btn.onclick = openMultiView;
         document.querySelector('.header .header-left').appendChild(btn);
     }
@@ -569,6 +612,7 @@ function showSitesView() {
         const success = await loadSites();
         if (success) {
             showSitesView();
+            // マップビューをデフォルトで表示
             document.querySelector('.tab[data-tab="map"]').click();
         } else {
             clearToken();
