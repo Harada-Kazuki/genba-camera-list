@@ -5,8 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>現場カメラリスト - ACCESS TERMINAL</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
-    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -55,11 +53,9 @@
 
             <div class="tabs">
                 <button class="tab active" data-tab="map">
-                    <span class="tab-icon">🗺️</span>
                     <span>MAP VIEW</span>
                 </button>
                 <button class="tab" data-tab="list">
-                    <span class="tab-icon">📋</span>
                     <span>LIST VIEW</span>
                 </button>
             </div>
@@ -67,10 +63,10 @@
             <div class="tab-content active" id="mapTab">
                 <div class="map-controls">
                     <button class="map-control-btn" id="fitBoundsBtn" title="すべてのカメラを表示">
-                        <span>🎯</span> FIT ALL
+                        FIT ALL
                     </button>
                     <button class="map-control-btn" id="myLocationBtn" title="現在地を表示">
-                        <span>📍</span> MY LOCATION
+                        MY LOCATION
                     </button>
                 </div>
                 <div id="mapContainer"></div>
@@ -88,7 +84,6 @@
     <div class="toast" id="toast">COPIED TO CLIPBOARD</div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
     <script src="script.js"></script>
 </body>
 </html>
