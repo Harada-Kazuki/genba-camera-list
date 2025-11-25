@@ -2,22 +2,23 @@ let allSites = [];
 let authToken = null;
 let map = null;
 let markers = [];
+let markerClusterGroup = null;
 let selectedCameras = [];
 
 function saveToken(token) {
-    localStorage.setItem('authToken', token);
+    sessionStorage.setItem('authToken', token);
     authToken = token;
 }
 
 function getToken() {
     if (!authToken) {
-        authToken = localStorage.getItem('authToken');
+        authToken = sessionStorage.getItem('authToken');
     }
     return authToken;
 }
 
 function clearToken() {
-    localStorage.removeItem('authToken');
+    sessionStorage.removeItem('authToken');
     authToken = null;
 }
 
@@ -77,6 +78,7 @@ async function loadSites() {
         const data = await response.json();
         if (data.success) {
             allSites = data.sites;
+            updateCameraCount(allSites.length);
             renderSites(allSites);
             initMap();
             return true;
@@ -85,6 +87,13 @@ async function loadSites() {
     } catch (error) {
         console.error('Load sites error:', error);
         return false;
+    }
+}
+
+function updateCameraCount(count) {
+    const countElement = document.getElementById('cameraCount');
+    if (countElement) {
+        countElement.textContent = `${count} CAMERA${count !== 1 ? 'S' : ''}`;
     }
 }
 
@@ -100,26 +109,21 @@ function renderSites(sites) {
 
     noResults.style.display = 'none';
     container.innerHTML = sites.map(site => {
-        // Safieカメラかどうかを判定
         const isSafie = site.isSafie || 
                        (site.wsUrl && site.wsUrl.trim() !== '') || 
                        (site.url && site.url.includes('safie.link'));
         
-        // ビューアーURLを構築（優先順位: REDIRECT_URL > URL > デフォルトviewer.html）
         let viewerUrl;
         let isExternalLink = false;
         let canAddToMultiView = false;
         
         if (site.redirectUrl && site.redirectUrl.trim() !== '') {
-            // REDIRECT_URLが設定されている場合は最優先
             viewerUrl = site.redirectUrl;
             isExternalLink = true;
         } else if (isSafie && site.url) {
-            // Safieカメラの場合は直接URLに飛ばす
             viewerUrl = site.url;
             isExternalLink = true;
         } else {
-            // 通常カメラは従来通りviewer.htmlへ
             viewerUrl = `viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}`;
             isExternalLink = false;
             canAddToMultiView = true;
@@ -128,7 +132,7 @@ function renderSites(sites) {
         const isSelected = selectedCameras.some(cam => cam.id === site.id);
         
         return `
-        <div class="site-card ${isSelected ? 'selected' : ''}">
+        <div class="site-card ${isSelected ? 'selected' : ''}" data-camera-id="${site.id}">
             <div class="site-header">
                 <div class="site-name">${site.name}</div>
                 ${canAddToMultiView ? `
@@ -159,6 +163,11 @@ function renderSites(sites) {
                     OPEN CAMERA
                 </a>
                 ` : ''}
+                ${site.lat && site.lng ? `
+                <button class="map-link" onclick="showOnMap('${site.id}', event)">
+                    📍 SHOW ON MAP
+                </button>
+                ` : ''}
             </div>
         </div>
         `;
@@ -172,38 +181,57 @@ function initMap() {
         map.remove();
     }
 
-    // 川口組を中心に地図を初期化
-    map = L.map('mapContainer').setView([35.1624038, 136.9331657], 9);
+    map = L.map('mapContainer', {
+        zoomControl: false
+    }).setView([35.1624038, 136.9331657], 9);
 
-    // OpenStreetMap タイル
+    L.control.zoom({
+        position: 'bottomright'
+    }).addTo(map);
+
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '© OpenStreetMap contributors',
         maxZoom: 19
     }).addTo(map);
 
-    // カメラマーカーを追加
+    markerClusterGroup = L.markerClusterGroup({
+        maxClusterRadius: 80,
+        spiderfyOnMaxZoom: false,
+        showCoverageOnHover: false,
+        zoomToBoundsOnClick: false,
+        iconCreateFunction: function(cluster) {
+            const count = cluster.getChildCount();
+            return L.divIcon({
+                html: `<div class="cluster-marker"><span>${count}</span></div>`,
+                className: 'custom-cluster',
+                iconSize: L.point(50, 50)
+            });
+        }
+    });
+
+    markerClusterGroup.on('clusterclick', function(e) {
+        const cluster = e.layer;
+        const childMarkers = cluster.getAllChildMarkers();
+        showClusterPopup(childMarkers, e.latlng);
+    });
+
     markers = [];
     allSites.forEach(site => {
-        // lat, lng が設定されている場合のみマーカーを追加
         if (site.lat && site.lng) {
             const isSafie = site.isSafie || 
                            (site.wsUrl && site.wsUrl.trim() !== '') || 
                            (site.url && site.url.includes('safie.link'));
             
-            // ビューアーURLを構築（優先順位: REDIRECT_URL > URL > デフォルトviewer.html）
             let viewerUrl;
             let isExternalLink = false;
             
             if (site.redirectUrl && site.redirectUrl.trim() !== '') {
-                // REDIRECT_URLが設定されている場合は最優先
                 viewerUrl = site.redirectUrl;
                 isExternalLink = true;
             } else if (isSafie && site.url) {
-                // Safieカメラの場合は直接URLに飛ばす
                 viewerUrl = site.url;
                 isExternalLink = true;
             } else {
-                // 通常カメラは従来通りviewer.htmlへ
                 viewerUrl = `viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}`;
                 isExternalLink = false;
             }
@@ -215,9 +243,10 @@ function initMap() {
                     iconSize: [40, 40],
                     iconAnchor: [20, 20]
                 })
-            }).addTo(map);
+            });
 
-            // ポップアップ内容
+            marker.siteId = site.id;
+
             const popupContent = `
                 <div class="popup-content">
                     <div class="popup-title">${site.name}</div>
@@ -248,14 +277,130 @@ function initMap() {
                 className: 'camera-popup'
             });
 
+            markerClusterGroup.addLayer(marker);
             markers.push({ marker, site });
         }
     });
+
+    map.addLayer(markerClusterGroup);
+
+    if (markers.length > 0) {
+        fitMapBounds();
+    }
 }
+
+function showClusterPopup(childMarkers, latlng) {
+    const sites = childMarkers.map(m => {
+        const markerData = markers.find(md => md.marker === m);
+        return markerData ? markerData.site : null;
+    }).filter(s => s !== null);
+
+    const popupContent = `
+        <div class="cluster-popup-content">
+            <div class="cluster-popup-header">
+                <span class="cluster-popup-title">${sites.length} CAMERAS AT THIS LOCATION</span>
+            </div>
+            <div class="cluster-popup-list">
+                ${sites.map(site => {
+                    const isSafie = site.isSafie || 
+                                   (site.wsUrl && site.wsUrl.trim() !== '') || 
+                                   (site.url && site.url.includes('safie.link'));
+                    
+                    let viewerUrl;
+                    let isExternalLink = false;
+                    
+                    if (site.redirectUrl && site.redirectUrl.trim() !== '') {
+                        viewerUrl = site.redirectUrl;
+                        isExternalLink = true;
+                    } else if (isSafie && site.url) {
+                        viewerUrl = site.url;
+                        isExternalLink = true;
+                    } else {
+                        viewerUrl = `viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}`;
+                        isExternalLink = false;
+                    }
+                    
+                    return `
+                    <div class="cluster-popup-item">
+                        <div class="cluster-item-name">${site.name}</div>
+                        <div class="cluster-item-info">
+                            ${site.id ? `<span class="cluster-item-id">ID: ${site.id}</span>` : ''}
+                            ${site.password ? `<span class="cluster-item-pass">PASS: ${site.password}</span>` : ''}
+                        </div>
+                        ${(site.redirectUrl || site.url || !isSafie) ? `
+                        <a href="${viewerUrl}" class="cluster-item-btn" ${isExternalLink ? 'target="_blank" rel="noopener noreferrer"' : ''}>
+                            OPEN
+                        </a>
+                        ` : ''}
+                    </div>
+                    `;
+                }).join('')}
+            </div>
+        </div>
+    `;
+
+    L.popup({
+        maxWidth: 400,
+        maxHeight: 400,
+        className: 'cluster-popup'
+    })
+    .setLatLng(latlng)
+    .setContent(popupContent)
+    .openOn(map);
+}
+
+function showOnMap(siteId, event) {
+    event.preventDefault();
+    event.stopPropagation();
+    
+    document.querySelector('.tab[data-tab="map"]').click();
+    
+    setTimeout(() => {
+        const markerData = markers.find(m => m.site.id === siteId);
+        if (markerData) {
+            map.setView([markerData.site.lat, markerData.site.lng], 15);
+            setTimeout(() => {
+                markerData.marker.openPopup();
+            }, 300);
+        }
+    }, 300);
+}
+
+function fitMapBounds() {
+    if (markerClusterGroup && markers.length > 0) {
+        const bounds = markerClusterGroup.getBounds();
+        map.fitBounds(bounds, { padding: [50, 50] });
+    }
+}
+
+document.getElementById('fitBoundsBtn')?.addEventListener('click', fitMapBounds);
+
+document.getElementById('myLocationBtn')?.addEventListener('click', () => {
+    if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition((position) => {
+            const lat = position.coords.latitude;
+            const lng = position.coords.longitude;
+            map.setView([lat, lng], 13);
+            
+            L.marker([lat, lng], {
+                icon: L.divIcon({
+                    className: 'my-location-marker',
+                    html: '<div class="location-pulse">📍</div>',
+                    iconSize: [30, 30],
+                    iconAnchor: [15, 15]
+                })
+            }).addTo(map).bindPopup('YOUR LOCATION').openPopup();
+        }, (error) => {
+            showToast('位置情報の取得に失敗しました');
+        });
+    } else {
+        showToast('位置情報がサポートされていません');
+    }
+});
 
 function copyToClipboard(text) {
     navigator.clipboard.writeText(text).then(() => {
-        showToast();
+        showToast('COPIED TO CLIPBOARD');
     });
 }
 
@@ -268,17 +413,31 @@ function showToast(message = 'COPIED TO CLIPBOARD') {
     }, 2000);
 }
 
-document.getElementById('searchInput').addEventListener('input', (e) => {
+const searchInput = document.getElementById('searchInput');
+const clearSearch = document.getElementById('clearSearch');
+
+searchInput.addEventListener('input', (e) => {
     const searchTerm = e.target.value.toLowerCase();
+    clearSearch.style.display = searchTerm ? 'flex' : 'none';
+    
     const filtered = allSites.filter(site => 
-        site.name.toLowerCase().includes(searchTerm)
+        site.name.toLowerCase().includes(searchTerm) ||
+        (site.id && site.id.toLowerCase().includes(searchTerm))
     );
     renderSites(filtered);
+});
+
+clearSearch.addEventListener('click', () => {
+    searchInput.value = '';
+    clearSearch.style.display = 'none';
+    renderSites(allSites);
+    searchInput.focus();
 });
 
 document.getElementById('logoutBtn').addEventListener('click', () => {
     clearToken();
     allSites = [];
+    selectedCameras = [];
     if (map) {
         map.remove();
         map = null;
@@ -289,16 +448,13 @@ document.getElementById('logoutBtn').addEventListener('click', () => {
     document.getElementById('loginPassword').value = '';
 });
 
-// タブ切り替え
 document.querySelectorAll('.tab').forEach(tab => {
     tab.addEventListener('click', () => {
         const tabName = tab.dataset.tab;
         
-        // タブのアクティブ状態を切り替え
         document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
         tab.classList.add('active');
         
-        // コンテンツの表示を切り替え
         document.querySelectorAll('.tab-content').forEach(content => {
             content.classList.remove('active');
         });
@@ -307,7 +463,6 @@ document.querySelectorAll('.tab').forEach(tab => {
             document.getElementById('listTab').classList.add('active');
         } else if (tabName === 'map') {
             document.getElementById('mapTab').classList.add('active');
-            // 地図タブに切り替えたときに地図のサイズを再調整
             if (map) {
                 setTimeout(() => {
                     map.invalidateSize();
@@ -324,10 +479,8 @@ function toggleCameraSelection(cameraId, cameraName, event) {
     const index = selectedCameras.findIndex(cam => cam.id === cameraId);
     
     if (index > -1) {
-        // 既に選択されている場合は削除
         selectedCameras.splice(index, 1);
     } else {
-        // 最大4つまで選択可能
         if (selectedCameras.length >= 4) {
             showToast('最大4つまで選択できます');
             return;
@@ -336,7 +489,7 @@ function toggleCameraSelection(cameraId, cameraName, event) {
     }
     
     renderSites(allSites.filter(site => 
-        site.name.toLowerCase().includes(document.getElementById('searchInput').value.toLowerCase())
+        site.name.toLowerCase().includes(searchInput.value.toLowerCase())
     ));
 }
 
@@ -352,7 +505,7 @@ function updateMultiViewButton() {
         btn.className = 'multi-view-btn';
         btn.innerHTML = `VIEW ${selectedCameras.length} CAMERAS`;
         btn.onclick = openMultiView;
-        document.querySelector('.header').appendChild(btn);
+        document.querySelector('.header .header-left').appendChild(btn);
     }
 }
 
@@ -378,7 +531,6 @@ function showSitesView() {
         const success = await loadSites();
         if (success) {
             showSitesView();
-            // マップビューをデフォルトで表示
             document.querySelector('.tab[data-tab="map"]').click();
         } else {
             clearToken();
