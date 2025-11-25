@@ -54,6 +54,11 @@
             align-items: center;
             position: relative;
             z-index: 100;
+            transition: transform 0.3s;
+        }
+
+        .header.hidden {
+            transform: translateY(-100%);
         }
 
         .header-left {
@@ -170,6 +175,11 @@
             display: flex;
             align-items: center;
             justify-content: center;
+            overflow: hidden;
+        }
+
+        .video-container.fullscreen {
+            height: 100vh;
         }
 
         #cameraImage {
@@ -177,6 +187,12 @@
             max-height: 100%;
             object-fit: contain;
             display: block;
+            cursor: zoom-in;
+            transition: transform 0.3s;
+        }
+
+        #cameraImage.zoomed {
+            cursor: zoom-out;
         }
 
         .loading {
@@ -186,6 +202,20 @@
             transform: translate(-50%, -50%);
             text-align: center;
             z-index: 5;
+        }
+
+        .loading-spinner {
+            width: 60px;
+            height: 60px;
+            border: 3px solid #404040;
+            border-top-color: #d4d4d4;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
         }
 
         .loading-text {
@@ -244,10 +274,106 @@
             text-transform: uppercase;
             display: none;
             max-width: 500px;
+            z-index: 6;
         }
 
         .error-message.show {
             display: block;
+        }
+
+        .error-title {
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 15px;
+        }
+
+        .retry-btn {
+            margin-top: 20px;
+            padding: 12px 30px;
+            background: #dc2626;
+            color: #fff;
+            border: none;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: 'Orbitron', monospace;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            transition: all 0.3s;
+        }
+
+        .retry-btn:hover {
+            background: #b91c1c;
+            box-shadow: 0 0 20px rgba(220, 38, 38, 0.5);
+        }
+
+        .controls-overlay {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            display: flex;
+            gap: 10px;
+            z-index: 50;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .video-container:hover .controls-overlay {
+            opacity: 1;
+        }
+
+        .control-btn {
+            width: 45px;
+            height: 45px;
+            background: rgba(20, 20, 20, 0.95);
+            border: 1px solid #404040;
+            color: #d4d4d4;
+            font-size: 18px;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .control-btn:hover {
+            border-color: #d4d4d4;
+            background: rgba(20, 20, 20, 1);
+            box-shadow: 0 0 10px rgba(212, 212, 212, 0.3);
+        }
+
+        .zoom-controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: none;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 50;
+        }
+
+        .zoom-controls.show {
+            display: flex;
+        }
+
+        .zoom-btn {
+            width: 40px;
+            height: 40px;
+            background: rgba(20, 20, 20, 0.95);
+            border: 1px solid #404040;
+            color: #d4d4d4;
+            font-size: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .zoom-btn:hover {
+            border-color: #d4d4d4;
+            background: rgba(20, 20, 20, 1);
+            box-shadow: 0 0 10px rgba(212, 212, 212, 0.3);
         }
 
         @media (max-width: 768px) {
@@ -279,11 +405,21 @@
             .status-indicator {
                 font-size: 10px;
             }
+
+            .controls-overlay {
+                opacity: 1;
+            }
+
+            .control-btn {
+                width: 40px;
+                height: 40px;
+                font-size: 16px;
+            }
         }
     </style>
 </head>
 <body>
-    <div class="header">
+    <div class="header" id="header">
         <div class="header-left">
             <a href="index.html" class="back-btn">← BACK</a>
             <div class="camera-name" id="cameraName">LOADING...</div>
@@ -307,16 +443,29 @@
         </div>
     </div>
 
-    <div class="video-container">
+    <div class="video-container" id="videoContainer">
         <div class="loading" id="loading">
+            <div class="loading-spinner"></div>
             <div class="loading-text">CONNECTING TO CAMERA...</div>
             <div class="loading-bar"></div>
         </div>
         <div class="error-message" id="errorMessage">
-            CONNECTION ERROR<br>
+            <div class="error-title">⚠ CONNECTION ERROR</div>
             UNABLE TO LOAD CAMERA FEED
+            <button class="retry-btn" id="retryBtn">RETRY CONNECTION</button>
         </div>
         <img id="cameraImage" style="display: none;" alt="Camera Feed">
+        
+        <div class="controls-overlay">
+            <button class="control-btn" id="fullscreenBtn" title="全画面表示">⛶</button>
+            <button class="control-btn" id="zoomToggleBtn" title="ズーム">🔍</button>
+        </div>
+
+        <div class="zoom-controls" id="zoomControls">
+            <button class="zoom-btn" id="zoomInBtn">+</button>
+            <button class="zoom-btn" id="zoomResetBtn">◎</button>
+            <button class="zoom-btn" id="zoomOutBtn">−</button>
+        </div>
     </div>
 
     <script>
@@ -331,13 +480,28 @@
         const statusText = document.getElementById('statusText');
         const cameraImage = document.getElementById('cameraImage');
         const fpsSelect = document.getElementById('fpsSelect');
+        const retryBtn = document.getElementById('retryBtn');
+        const videoContainer = document.getElementById('videoContainer');
+        const header = document.getElementById('header');
+        const fullscreenBtn = document.getElementById('fullscreenBtn');
+        const zoomToggleBtn = document.getElementById('zoomToggleBtn');
+        const zoomControls = document.getElementById('zoomControls');
+        const zoomInBtn = document.getElementById('zoomInBtn');
+        const zoomOutBtn = document.getElementById('zoomOutBtn');
+        const zoomResetBtn = document.getElementById('zoomResetBtn');
 
         let refreshInterval;
-        let refreshRate = 200; // デフォルト5 FPS
+        let refreshRate = 200;
         let isLoading = true;
         let errorCount = 0;
         const maxErrors = 5;
         let authToken = localStorage.getItem('authToken');
+        let zoomLevel = 1;
+        let zoomMode = false;
+        let panX = 0;
+        let panY = 0;
+        let isDragging = false;
+        let startX, startY;
 
         if (cameraName) {
             cameraNameElement.textContent = decodeURIComponent(cameraName);
@@ -349,6 +513,116 @@
             if (refreshInterval) {
                 clearInterval(refreshInterval);
                 startStreaming();
+            }
+        });
+
+        // リトライボタン
+        retryBtn.addEventListener('click', () => {
+            errorCount = 0;
+            errorElement.classList.remove('show');
+            loadingElement.style.display = 'block';
+            statusDot.classList.remove('error');
+            statusText.textContent = 'CONNECTING';
+            startStreaming();
+        });
+
+        // 全画面表示
+        fullscreenBtn.addEventListener('click', () => {
+            if (!document.fullscreenElement) {
+                videoContainer.requestFullscreen().catch(err => {
+                    console.error('Fullscreen error:', err);
+                });
+            } else {
+                document.exitFullscreen();
+            }
+        });
+
+        document.addEventListener('fullscreenchange', () => {
+            if (document.fullscreenElement) {
+                videoContainer.classList.add('fullscreen');
+                header.classList.add('hidden');
+                fullscreenBtn.textContent = '⛶';
+            } else {
+                videoContainer.classList.remove('fullscreen');
+                header.classList.remove('hidden');
+                fullscreenBtn.textContent = '⛶';
+            }
+        });
+
+        // ズーム機能
+        zoomToggleBtn.addEventListener('click', () => {
+            zoomMode = !zoomMode;
+            zoomControls.classList.toggle('show', zoomMode);
+            if (!zoomMode) {
+                resetZoom();
+            }
+        });
+
+        zoomInBtn.addEventListener('click', () => {
+            zoomLevel = Math.min(zoomLevel + 0.5, 3);
+            applyZoom();
+        });
+
+        zoomOutBtn.addEventListener('click', () => {
+            zoomLevel = Math.max(zoomLevel - 0.5, 1);
+            applyZoom();
+        });
+
+        zoomResetBtn.addEventListener('click', () => {
+            resetZoom();
+        });
+
+        function applyZoom() {
+            cameraImage.style.transform = `scale(${zoomLevel}) translate(${panX}px, ${panY}px)`;
+            if (zoomLevel > 1) {
+                cameraImage.classList.add('zoomed');
+            } else {
+                cameraImage.classList.remove('zoomed');
+            }
+        }
+
+        function resetZoom() {
+            zoomLevel = 1;
+            panX = 0;
+            panY = 0;
+            applyZoom();
+        }
+
+        // ドラッグでパン
+        cameraImage.addEventListener('mousedown', (e) => {
+            if (zoomLevel > 1) {
+                isDragging = true;
+                startX = e.clientX - panX;
+                startY = e.clientY - panY;
+                cameraImage.style.cursor = 'grabbing';
+            }
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (isDragging) {
+                panX = e.clientX - startX;
+                panY = e.clientY - startY;
+                applyZoom();
+            }
+        });
+
+        document.addEventListener('mouseup', () => {
+            if (isDragging) {
+                isDragging = false;
+                cameraImage.style.cursor = zoomLevel > 1 ? 'zoom-out' : 'zoom-in';
+            }
+        });
+
+        // ホイールでズーム
+        cameraImage.addEventListener('wheel', (e) => {
+            if (zoomMode) {
+                e.preventDefault();
+                if (e.deltaY < 0) {
+                    zoomLevel = Math.min(zoomLevel + 0.1, 3);
+                } else {
+                    zoomLevel = Math.max(zoomLevel - 0.1, 1);
+                }
+                applyZoom();
             }
         });
 
@@ -366,7 +640,6 @@
                 });
 
                 if (response.status === 401) {
-                    // トークン切れ
                     localStorage.removeItem('authToken');
                     window.location.href = 'index.html';
                     return;
@@ -388,8 +661,6 @@
                         statusText.textContent = 'LIVE';
                     }
                     errorCount = 0;
-                    
-                    // 古いURLを解放
                     URL.revokeObjectURL(imageUrl);
                 };
 
@@ -443,7 +714,6 @@
             showError();
         }
 
-        // ページを離れる時にインターバルをクリア
         window.addEventListener('beforeunload', () => {
             if (refreshInterval) {
                 clearInterval(refreshInterval);
