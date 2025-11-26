@@ -1187,3 +1187,64 @@ input::placeholder {
         grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
     }
 }
+.custom-marker {
+    background: none !important;
+    border: none !important;
+}
+
+.custom-camera-marker {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+}
+
+.camera-icon-img {
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
+    filter: drop-shadow(0 0 10px rgba(212, 212, 212, 0.5));
+    transition: all 0.3s;
+}
+
+.custom-camera-marker:hover .camera-icon-img {
+    transform: scale(1.2);
+    filter: drop-shadow(0 0 15px rgba(212, 212, 212, 0.8));
+}
+
+.camera-marker-default {
+    width: 40px;
+    height: 40px;
+    background: rgba(212, 212, 212, 0.95);
+    border: 2px solid #0a0a0a;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    cursor: pointer;
+    transition: all 0.3s;
+    box-shadow: 0 0 15px rgba(212, 212, 212, 0.4);
+}
+
+.custom-camera-marker:hover .camera-marker-default {
+    transform: scale(1.2);
+    box-shadow: 0 0 25px rgba(212, 212, 212, 0.7);
+}
+
+.camera-label-marker {
+    background: rgba(20, 20, 20, 0.95);
+    border: 1px solid #d4d4d4;
+    color: #d4d4d4;
+    padding: 4px 8px;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+    text-align: center;
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
