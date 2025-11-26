@@ -3,6 +3,7 @@ let authToken = null;
 let map = null;
 let markers = [];
 let selectedCameras = [];
+let cameraDirectionImages = {};
 
 function saveToken(token) {
     localStorage.setItem('authToken', token);
@@ -77,6 +78,7 @@ async function loadSites() {
         const data = await response.json();
         if (data.success) {
             allSites = data.sites;
+            cameraDirectionImages = data.cameraDirectionImages || {};
             renderSites(allSites);
             initMap();
             return true;
@@ -208,12 +210,25 @@ function initMap() {
                 isExternalLink = false;
             }
 
+            // カメラの向きに応じたアイコン画像を取得
+            const direction = (site.direction || 'default').toLowerCase();
+            const iconFileName = `camera-${direction}.png`;
+            
+            // マーカーのHTMLを生成
+            const markerHtml = `
+                <div class="custom-camera-marker">
+                    <img src="${iconFileName}" alt="camera" class="camera-icon-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                    <div class="camera-marker-default" style="display:none;">📹</div>
+                    <div class="camera-label-marker">${site.name}</div>
+                </div>
+            `;
+
             const marker = L.marker([site.lat, site.lng], {
                 icon: L.divIcon({
                     className: 'custom-marker',
-                    html: '<div class="camera-marker">📹</div>',
-                    iconSize: [40, 40],
-                    iconAnchor: [20, 20]
+                    html: markerHtml,
+                    iconSize: [80, 80],
+                    iconAnchor: [40, 60]
                 })
             }).addTo(map);
 
@@ -327,9 +342,9 @@ function toggleCameraSelection(cameraId, cameraName, event) {
         // 既に選択されている場合は削除
         selectedCameras.splice(index, 1);
     } else {
-        // 最大4つまで選択可能
-        if (selectedCameras.length >= 4) {
-            showToast('最大4つまで選択できます');
+        // 最大6つまで選択可能
+        if (selectedCameras.length >= 6) {
+            showToast('最大6つまで選択できます');
             return;
         }
         selectedCameras.push({ id: cameraId, name: cameraName });
