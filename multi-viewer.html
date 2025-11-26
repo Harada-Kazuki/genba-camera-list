@@ -316,7 +316,10 @@
             .grid-3,
             .grid-4,
             .grid-5,
-            .grid-6{
+            .grid-6,
+            .grid-7,
+            .grid-8,
+            .grid-9{
                 grid-template-columns: 1fr;
                 grid-template-rows: repeat(auto-fit, minmax(200px, 1fr));
             }
@@ -388,7 +391,7 @@
         } else if (cameraIds.length === 9) {
             gridContainer.className = 'grid-container grid-9';
         } else {
-            gridContainer.className = 'grid-container grid-4';
+            gridContainer.className = 'grid-container grid-9';
         }
         
         titleElement.textContent = `${cameraIds.length} CAMERA VIEW`;
