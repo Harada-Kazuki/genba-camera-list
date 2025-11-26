@@ -167,6 +167,21 @@
             grid-template-rows: repeat(2, 1fr);
         }
 
+        .grid-7 {
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(2, 1fr);
+        }
+
+        .grid-8 {
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(2, 1fr);
+        }
+
+        .grid-9 {
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(2, 1fr);
+        }
+
         .camera-view {
             background: #000;
             position: relative;
@@ -311,7 +326,9 @@
             .grid-3,
             .grid-4,
             .grid-5,
-            .grid-6{
+            .grid-6,
+            .grid-8,
+            .grid-9,{
                 grid-template-columns: repeat(2, 1fr);
             }
         }
@@ -364,6 +381,12 @@
             gridContainer.className = 'grid-container grid-5';
         } else if (cameraIds.length === 6) {
             gridContainer.className = 'grid-container grid-6';
+        } else if (cameraIds.length === 7) {
+            gridContainer.className = 'grid-container grid-7';
+        } else if (cameraIds.length === 8) {
+            gridContainer.className = 'grid-container grid-8';
+        } else if (cameraIds.length === 9) {
+            gridContainer.className = 'grid-container grid-9';
         } else {
             gridContainer.className = 'grid-container grid-4';
         }
