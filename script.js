@@ -342,9 +342,9 @@ function toggleCameraSelection(cameraId, cameraName, event) {
         // 既に選択されている場合は削除
         selectedCameras.splice(index, 1);
     } else {
-        // 最大6つまで選択可能
-        if (selectedCameras.length >= 6) {
-            showToast('最大6つまで選択できます');
+        // 最大9つまで選択可能
+        if (selectedCameras.length >= 9) {
+            showToast('最大9つまで選択できます');
             return;
         }
         selectedCameras.push({ id: cameraId, name: cameraName });
@@ -401,3 +401,4 @@ function showSitesView() {
         }
     }
 })();
+
