@@ -299,7 +299,9 @@
 
             .grid-2,
             .grid-3,
-            .grid-4 {
+            .grid-4,
+            .grid-5,
+            .grid-6{
                 grid-template-columns: 1fr;
                 grid-template-rows: repeat(auto-fit, minmax(200px, 1fr));
             }
@@ -307,7 +309,9 @@
 
         @media (min-width: 769px) and (max-width: 1024px) {
             .grid-3,
-            .grid-4 {
+            .grid-4,
+            .grid-5,
+            .grid-6{
                 grid-template-columns: repeat(2, 1fr);
             }
         }
@@ -354,6 +358,12 @@
             gridContainer.className = 'grid-container grid-2';
         } else if (cameraIds.length === 3) {
             gridContainer.className = 'grid-container grid-3';
+        } else if (cameraIds.length === 4) {
+            gridContainer.className = 'grid-container grid-4';
+        } else if (cameraIds.length === 5) {
+            gridContainer.className = 'grid-container grid-5';
+        } else if (cameraIds.length === 6) {
+            gridContainer.className = 'grid-container grid-6';
         } else {
             gridContainer.className = 'grid-container grid-4';
         }
