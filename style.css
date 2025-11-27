@@ -1378,7 +1378,7 @@ input::placeholder {
 }
 
 .sidebar-item.active-camera {
-    border-left: 3px solid #008efa;
+    border-left: 3px solid #05dff7;
     box-shadow: 0 0 15px rgba(212, 212, 212, 0.2);
 }
 
@@ -1399,10 +1399,10 @@ input::placeholder {
 .active-badge {
     display: inline-block;
     font-size: 9px;
-    color: #d4d4d4;
+    color: #05dff7;
     background: rgba(212, 212, 212, 0.2);
     padding: 3px 8px;
-    border: 1px solid #d4d4d4;
+    border: 1px solid #05dff7;
     letter-spacing: 1px;
     animation: badge-pulse 2s infinite;
 }
@@ -1483,7 +1483,7 @@ input::placeholder {
     top: -10px;
     right: -10px;
     background: #0a0a0a;
-    color: #008efa;
+    color: #05dff7;
     font-size: 8px;
     font-weight: 700;
     padding: 3px 6px;
@@ -1536,6 +1536,7 @@ input::placeholder {
         font-size: 11px;
     }
 }
+
 
 
 
