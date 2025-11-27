@@ -1460,12 +1460,12 @@ input::placeholder {
 
 /* Active Marker Styles */
 .custom-camera-marker.active-marker .camera-icon-img {
-    filter: drop-shadow(0 0 15px rgba(212, 212, 212, 0.9));
+    filter: drop-shadow(0 0 15px rgba(212, 212, 212, 0.2));
     animation: marker-glow 2s infinite;
 }
 
 .custom-camera-marker.active-marker .camera-marker-default {
-    box-shadow: 0 0 25px rgba(212, 212, 212, 0.9);
+    box-shadow: 0 0 25px rgba(212, 212, 212, 0.2);
     animation: marker-glow 2s infinite;
 }
 
@@ -1536,3 +1536,4 @@ input::placeholder {
         font-size: 11px;
     }
 }
+
