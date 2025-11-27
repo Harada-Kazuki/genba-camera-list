@@ -64,15 +64,26 @@
             </div>
 
             <div class="tab-content active" id="mapTab">
-                <div class="map-controls">
-                    //<button class="map-control-btn" id="fitBoundsBtn" title="すべてのカメラを表示">
-                        //FIT ALL
-                    //</button>
-                    //<button class="map-control-btn" id="myLocationBtn" title="現在地を表示">
-                        //MY LOCATION
-                    //</button>
+                <div class="map-view-container">
+                    <div class="map-main">
+                        <div class="map-mode-switch">
+                            <button class="mode-btn active" data-mode="openstreet">OpenStreetMap</button>
+                            <button class="mode-btn" data-mode="cad">CAD View</button>
+                        </div>
+                        <div id="mapContainer"></div>
+                        <div id="cadContainer" style="display: none;"></div>
+                    </div>
+                    <div class="map-sidebar">
+                        <div class="sidebar-header">
+                            <h3>CAMERA LIST</h3>
+                            <div class="selected-count" id="sidebarSelectedCount">0 SELECTED</div>
+                        </div>
+                        <div class="sidebar-list" id="sidebarList"></div>
+                        <button class="sidebar-multiview-btn" id="sidebarMultiviewBtn" style="display: none;">
+                            VIEW SELECTED CAMERAS
+                        </button>
+                    </div>
                 </div>
-                <div id="mapContainer"></div>
             </div>
 
             <div class="tab-content" id="listTab">
