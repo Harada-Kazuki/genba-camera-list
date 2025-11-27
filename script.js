@@ -498,6 +498,10 @@ function showSitesView() {
                     } else {
                         document.getElementById('mapContainer').style.display = 'none';
                         document.getElementById('cadContainer').style.display = 'block';
+                        // CADビューを初期化
+                        if (!document.querySelector('.cad-viewer')) {
+                            initCADView();
+                        }
                     }
                 });
             });
@@ -795,6 +799,7 @@ function initCADView() {
     }, { passive: false });
 }
 })();
+
 
 
 
