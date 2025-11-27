@@ -96,6 +96,7 @@ export default {
           const redirectUrl = env[`SITE_${index}_REDIRECT_URL`] || '';
           const direction = env[`SITE_${index}_DIRECTION`] || '';
           const isSafie = wsUrl.includes('safie.link') || url.includes('safie.link');
+          const isActive = env[`SITE_${index}_ACTIVE`] === 'true';
           
           sites.push({
             name: env[`SITE_${index}_NAME`],
@@ -107,7 +108,8 @@ export default {
             lat: parseFloat(env[`SITE_${index}_LAT`]) || null,
             lng: parseFloat(env[`SITE_${index}_LNG`]) || null,
             direction: direction,
-            isSafie: isSafie
+            isSafie: isSafie,
+            isActive: isActive
           });
           index++;
         }
