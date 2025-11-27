@@ -177,7 +177,7 @@ function initMap() {
     // SITE_1の座標を取得（存在しない場合は川口組の座標をデフォルト）
     let initialLat = 35.1624038;
     let initialLng = 136.9331657;
-    let initialZoom = 9;
+    let initialZoom = 12;
     
     if (allSites.length > 0 && allSites[0].lat && allSites[0].lng) {
         initialLat = allSites[0].lat;
@@ -507,3 +507,4 @@ function showSitesView() {
         }
     }
 })();
+
