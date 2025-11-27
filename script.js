@@ -174,8 +174,18 @@ function initMap() {
         map.remove();
     }
 
-    // 川口組を中心に地図を初期化
-    map = L.map('mapContainer').setView([35.1624038, 136.9331657], 9);
+    // SITE_1の座標を取得（存在しない場合は川口組の座標をデフォルト）
+    let initialLat = 35.1624038;
+    let initialLng = 136.9331657;
+    let initialZoom = 9;
+    
+    if (allSites.length > 0 && allSites[0].lat && allSites[0].lng) {
+        initialLat = allSites[0].lat;
+        initialLng = allSites[0].lng;
+        initialZoom = 15;
+    }
+
+    map = L.map('mapContainer').setView([initialLat, initialLng], initialZoom);
 
     // OpenStreetMap タイル
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -213,13 +223,15 @@ function initMap() {
             // カメラの向きに応じたアイコン画像を取得
             const direction = (site.direction || 'default').toLowerCase();
             const iconFileName = `camera-${direction}.png`;
+            const isActive = site.isActive || false;
             
             // マーカーのHTMLを生成
             const markerHtml = `
-                <div class="custom-camera-marker">
+                <div class="custom-camera-marker ${isActive ? 'active-marker' : ''}">
                     <img src="${iconFileName}" alt="camera" class="camera-icon-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                     <div class="camera-marker-default" style="display:none;">📹</div>
                     <div class="camera-label-marker">${site.name}</div>
+                    ${isActive ? '<div class="active-indicator">ACTIVE</div>' : ''}
                 </div>
             `;
 
@@ -268,6 +280,71 @@ function initMap() {
     });
 }
 
+function renderSidebar() {
+    const sidebarList = document.getElementById('sidebarList');
+    if (!sidebarList) return;
+    
+    const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+    const filtered = allSites.filter(site => 
+        site.name.toLowerCase().includes(searchTerm)
+    );
+    
+    sidebarList.innerHTML = filtered.map(site => {
+        const isSafie = site.isSafie || 
+                       (site.wsUrl && site.wsUrl.trim() !== '') || 
+                       (site.url && site.url.includes('safie.link'));
+        
+        let viewerUrl;
+        let isExternalLink = false;
+        let canAddToMultiView = false;
+        
+        if (site.redirectUrl && site.redirectUrl.trim() !== '') {
+            viewerUrl = site.redirectUrl;
+            isExternalLink = true;
+        } else if (isSafie && site.url) {
+            viewerUrl = site.url;
+            isExternalLink = true;
+        } else {
+            viewerUrl = `viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}`;
+            isExternalLink = false;
+            canAddToMultiView = true;
+        }
+        
+        const isSelected = selectedCameras.some(cam => cam.id === site.id);
+        const isActive = site.isActive || false;
+        
+        return `
+        <div class="sidebar-item ${isSelected ? 'selected' : ''} ${isActive ? 'active-camera' : ''}" data-site-id="${site.id}">
+            <div class="sidebar-item-header">
+                <div class="sidebar-item-name">${site.name}</div>
+                ${isActive ? '<span class="active-badge">ACTIVE</span>' : ''}
+            </div>
+            ${canAddToMultiView ? `
+            <button class="sidebar-select-btn ${isSelected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', event)">
+                ${isSelected ? '✓' : '+'}
+            </button>
+            ` : ''}
+        </div>
+        `;
+    }).join('');
+    
+    updateSidebarMultiviewButton();
+}
+
+function updateSidebarMultiviewButton() {
+    const btn = document.getElementById('sidebarMultiviewBtn');
+    const countEl = document.getElementById('sidebarSelectedCount');
+    
+    if (selectedCameras.length > 0) {
+        btn.style.display = 'block';
+        btn.innerHTML = `VIEW ${selectedCameras.length} CAMERA${selectedCameras.length > 1 ? 'S' : ''}`;
+        countEl.textContent = `${selectedCameras.length} SELECTED`;
+    } else {
+        btn.style.display = 'none';
+        countEl.textContent = '0 SELECTED';
+    }
+}
+
 function copyToClipboard(text) {
     navigator.clipboard.writeText(text).then(() => {
         showToast();
@@ -289,6 +366,7 @@ document.getElementById('searchInput').addEventListener('input', (e) => {
         site.name.toLowerCase().includes(searchTerm)
     );
     renderSites(filtered);
+    renderSidebar();
 });
 
 document.getElementById('logoutBtn').addEventListener('click', () => {
@@ -353,6 +431,7 @@ function toggleCameraSelection(cameraId, cameraName, event) {
     renderSites(allSites.filter(site => 
         site.name.toLowerCase().includes(document.getElementById('searchInput').value.toLowerCase())
     ));
+    renderSidebar();
 }
 
 function updateMultiViewButton() {
@@ -395,10 +474,36 @@ function showSitesView() {
             showSitesView();
             // マップビューをデフォルトで表示
             document.querySelector('.tab[data-tab="map"]').click();
+            renderSidebar();
+            
+            // サイドバーのマルチビューボタン
+            const sidebarMultiviewBtn = document.getElementById('sidebarMultiviewBtn');
+            if (sidebarMultiviewBtn) {
+                sidebarMultiviewBtn.addEventListener('click', openMultiView);
+            }
+            
+            // マップモード切り替え
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const mode = btn.dataset.mode;
+                    document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    
+                    if (mode === 'openstreet') {
+                        document.getElementById('mapContainer').style.display = 'block';
+                        document.getElementById('cadContainer').style.display = 'none';
+                        if (map) {
+                            setTimeout(() => map.invalidateSize(), 100);
+                        }
+                    } else {
+                        document.getElementById('mapContainer').style.display = 'none';
+                        document.getElementById('cadContainer').style.display = 'block';
+                    }
+                });
+            });
         } else {
             clearToken();
             showLoginView();
         }
     }
 })();
-
