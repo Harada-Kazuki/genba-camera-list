@@ -513,7 +513,7 @@ function initCADView() {
     const cadContainer = document.getElementById('cadContainer');
     
     // CAD画像のパス（プロジェクトルートに配置した画像ファイル）
-    const cadImagePath = '新須崎基礎平面図.png'; // DWGから変換したPNG/SVGファイル
+    const cadImagePath = 'cad-floorplan.png'; // DWGから変換したPNG/SVGファイル
     
     cadContainer.innerHTML = `
         <div class="cad-viewer">
@@ -795,5 +795,6 @@ function initCADView() {
     }, { passive: false });
 }
 })();
+
 
 
