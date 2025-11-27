@@ -1378,7 +1378,7 @@ input::placeholder {
 }
 
 .sidebar-item.active-camera {
-    border-left: 3px solid #d4d4d4;
+    border-left: 3px solid #008efa;
     box-shadow: 0 0 15px rgba(212, 212, 212, 0.2);
 }
 
@@ -1483,7 +1483,7 @@ input::placeholder {
     top: -10px;
     right: -10px;
     background: #0a0a0a;
-    color: #22c55e;
+    color: #008efa;
     font-size: 8px;
     font-weight: 700;
     padding: 3px 6px;
@@ -1536,5 +1536,6 @@ input::placeholder {
         font-size: 11px;
     }
 }
+
 
 
