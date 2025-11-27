@@ -89,30 +89,36 @@ export default {
         
         const sites = [];
         let index = 1;
-        
+
         while (env[`SITE_${index}_NAME`]) {
-          const wsUrl = env[`SITE_${index}_WS_URL`] || '';
-          const url = env[`SITE_${index}_URL`] || '';
-          const redirectUrl = env[`SITE_${index}_REDIRECT_URL`] || '';
-          const direction = env[`SITE_${index}_DIRECTION`] || '';
-          const isSafie = wsUrl.includes('safie.link') || url.includes('safie.link');
-          const isActive = env[`SITE_${index}_ACTIVE`] === 'true';
-          
-          sites.push({
-            name: env[`SITE_${index}_NAME`],
-            id: env[`SITE_${index}_ID`] || '',
-            password: env[`SITE_${index}_PASSWORD`] || '',
-            url: url,
-            wsUrl: wsUrl,
-            redirectUrl: redirectUrl,
-            lat: parseFloat(env[`SITE_${index}_LAT`]) || null,
-            lng: parseFloat(env[`SITE_${index}_LNG`]) || null,
-            direction: direction,
-            isSafie: isSafie,
-            isActive: isActive
-          });
-          index++;
-        }
+        const wsUrl = env[`SITE_${index}_WS_URL`] || '';
+        const url = env[`SITE_${index}_URL`] || '';
+        const redirectUrl = env[`SITE_${index}_REDIRECT_URL`] || '';
+        const direction = env[`SITE_${index}_DIRECTION`] || '';
+        const isSafie = wsUrl.includes('safie.link') || url.includes('safie.link');
+        const isActive = env[`SITE_${index}_ACTIVE`] === 'true';
+  
+        // CAD座標を追加
+        const cadX = env[`SITE_${index}_CAD_X`] ? parseFloat(env[`SITE_${index}_CAD_X`]) : null;
+        const cadY = env[`SITE_${index}_CAD_Y`] ? parseFloat(env[`SITE_${index}_CAD_Y`]) : null;
+  
+        sites.push({
+        name: env[`SITE_${index}_NAME`],
+        id: env[`SITE_${index}_ID`] || '',
+        password: env[`SITE_${index}_PASSWORD`] || '',
+        url: url,
+        wsUrl: wsUrl,
+        redirectUrl: redirectUrl,
+        lat: parseFloat(env[`SITE_${index}_LAT`]) || null,
+        lng: parseFloat(env[`SITE_${index}_LNG`]) || null,
+        direction: direction,
+        isSafie: isSafie,
+        isActive: isActive,
+        cadX: cadX,  // CAD X座標（パーセンテージ 0-100）
+        cadY: cadY   // CAD Y座標（パーセンテージ 0-100）
+        });
+        index++;
+      }
         
         return new Response(JSON.stringify({ 
           success: true, 
