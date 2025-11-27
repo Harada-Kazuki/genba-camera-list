@@ -1265,7 +1265,7 @@ input::placeholder {
 .map-mode-switch {
     position: absolute;
     top: 15px;
-    left: 15px;
+    left: 30px;
     z-index: 1000;
     display: flex;
     gap: 5px;
@@ -1536,6 +1536,7 @@ input::placeholder {
         font-size: 11px;
     }
 }
+
 
 
 
