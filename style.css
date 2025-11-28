@@ -2055,3 +2055,696 @@ input::placeholder {
         transform: translate(-50%, -50%) scale(1.1);
     }
 }
+/* ===================================
+   CAD View 追加修正スタイル
+   既存のstyle.cssの最後に追加してください
+   =================================== */
+
+/* CADコンテナの初期状態修正 */
+#cadContainer {
+    width: 100%;
+    height: 100%;
+    background: rgba(20, 20, 20, 0.95);
+    border: 1px solid #404040;
+    position: relative;
+    overflow: hidden;
+}
+
+#cadContainer::before {
+    display: none; /* デフォルトの "CAD VIEW - COMING SOON" を非表示 */
+}
+
+/* CAD Viewer Container */
+.cad-viewer {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    overflow: hidden;
+    background: #1a1a1a;
+}
+
+.cad-canvas {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    cursor: grab;
+    transition: transform 0.15s ease-out;
+    transform-origin: center center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.cad-canvas:active {
+    cursor: grabbing;
+}
+
+.cad-image {
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    display: block;
+    user-select: none;
+    pointer-events: auto;
+}
+
+.cad-markers-container {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+/* CAD Marker スタイル改善 */
+.cad-marker {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    cursor: pointer;
+    transition: all 0.3s;
+    z-index: 10;
+    pointer-events: auto;
+    transform-origin: center center;
+}
+
+.cad-marker:hover {
+    z-index: 20;
+}
+
+.cad-marker-icon {
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+}
+
+.cad-camera-icon-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 0 8px rgba(212, 212, 212, 0.6));
+    transition: all 0.3s;
+}
+
+.cad-marker:hover .cad-camera-icon-img {
+    filter: drop-shadow(0 0 15px rgba(212, 212, 212, 1));
+    transform: scale(1.2);
+}
+
+.cad-camera-icon-default {
+    font-size: 32px;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.8));
+    transition: all 0.3s;
+}
+
+.cad-marker:hover .cad-camera-icon-default {
+    filter: drop-shadow(0 0 15px rgba(212, 212, 212, 1));
+    transform: scale(1.2);
+}
+
+/* Active Camera スタイル */
+.cad-marker.active .cad-camera-icon-img,
+.cad-marker.active .cad-camera-icon-default {
+    filter: drop-shadow(0 0 15px rgba(5, 223, 247, 1));
+    animation: cad-icon-glow 2s infinite;
+}
+
+@keyframes cad-icon-glow {
+    0%, 100% { 
+        filter: drop-shadow(0 0 15px rgba(5, 223, 247, 1));
+    }
+    50% { 
+        filter: drop-shadow(0 0 25px rgba(5, 223, 247, 1));
+    }
+}
+
+/* Active Marker ソナーエフェクト */
+.cad-marker.active::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 60px;
+    height: 60px;
+    border: 3px solid rgba(5, 223, 247, 0.6);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    animation: sonar-pulse 2s infinite;
+    pointer-events: none;
+}
+
+.cad-marker.active::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 60px;
+    height: 60px;
+    border: 3px solid rgba(5, 223, 247, 0.4);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    animation: sonar-pulse 2s infinite 1s;
+    pointer-events: none;
+}
+
+@keyframes sonar-pulse {
+    0% {
+        width: 60px;
+        height: 60px;
+        opacity: 1;
+    }
+    100% {
+        width: 150px;
+        height: 150px;
+        opacity: 0;
+    }
+}
+
+/* CAD Marker Label */
+.cad-marker-label {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    margin-top: 8px;
+    background: rgba(20, 20, 20, 0.95);
+    border: 1px solid #d4d4d4;
+    color: #d4d4d4;
+    padding: 4px 10px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+    text-align: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s;
+}
+
+.cad-marker:hover .cad-marker-label {
+    opacity: 1;
+}
+
+/* Active Badge */
+.cad-active-badge {
+    position: absolute;
+    top: -10px;
+    right: -10px;
+    background: #05dff7;
+    color: #0a0a0a;
+    font-size: 8px;
+    font-weight: 700;
+    padding: 3px 6px;
+    border-radius: 2px;
+    letter-spacing: 0.5px;
+    box-shadow: 0 0 10px rgba(5, 223, 247, 0.8);
+    animation: badge-pulse 2s infinite;
+    z-index: 1;
+}
+
+@keyframes badge-pulse {
+    0%, 100% { 
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% { 
+        opacity: 0.7;
+        transform: scale(1.1);
+    }
+}
+
+/* CAD Controls 改善 */
+.cad-controls {
+    position: absolute;
+    top: 15px;
+    right: 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 100;
+}
+
+.cad-zoom-btn {
+    width: 50px;
+    height: 50px;
+    background: rgba(20, 20, 20, 0.98);
+    border: 2px solid #404040;
+    color: #d4d4d4;
+    font-size: 22px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.3s;
+    font-family: 'Orbitron', monospace;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+}
+
+.cad-zoom-btn:hover {
+    border-color: #d4d4d4;
+    background: rgba(20, 20, 20, 1);
+    box-shadow: 0 0 15px rgba(212, 212, 212, 0.4);
+    transform: scale(1.05);
+}
+
+.cad-zoom-btn:active {
+    transform: scale(0.95);
+    box-shadow: 0 0 10px rgba(212, 212, 212, 0.6);
+}
+
+/* CAD Legend 改善 */
+.cad-legend {
+    position: absolute;
+    bottom: 15px;
+    left: 15px;
+    background: rgba(20, 20, 20, 0.98);
+    border: 2px solid #404040;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    z-index: 100;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+}
+
+.legend-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 11px;
+    color: #d4d4d4;
+    letter-spacing: 1px;
+}
+
+.legend-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #808080;
+    border: 2px solid #0a0a0a;
+    flex-shrink: 0;
+    box-shadow: 0 0 5px rgba(0, 0, 0, 0.5);
+}
+
+.legend-dot.active {
+    background: #05dff7;
+    border-color: #0a0a0a;
+    box-shadow: 0 0 15px rgba(5, 223, 247, 0.8);
+    animation: legend-glow 2s infinite;
+}
+
+@keyframes legend-glow {
+    0%, 100% { 
+        box-shadow: 0 0 15px rgba(5, 223, 247, 0.8);
+    }
+    50% { 
+        box-shadow: 0 0 25px rgba(5, 223, 247, 1);
+    }
+}
+
+.legend-text {
+    text-transform: uppercase;
+    font-weight: 600;
+}
+
+/* CAD Info 改善 */
+.cad-info {
+    position: absolute;
+    top: 15px;
+    left: 15px;
+    background: rgba(20, 20, 20, 0.98);
+    border: 2px solid #404040;
+    padding: 12px 20px;
+    z-index: 100;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+}
+
+.cad-info-text {
+    color: #d4d4d4;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+}
+
+/* CAD Popup 改善 */
+.cad-popup {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10000;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    pointer-events: none;
+}
+
+.cad-popup.show {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.cad-popup-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.85);
+    backdrop-filter: blur(5px);
+}
+
+.cad-popup-content {
+    background: rgba(20, 20, 20, 0.98);
+    border: 2px solid #d4d4d4;
+    padding: 30px;
+    max-width: 500px;
+    width: 90%;
+    position: relative;
+    box-shadow: 0 0 40px rgba(212, 212, 212, 0.5);
+    z-index: 1;
+    max-height: 90vh;
+    overflow-y: auto;
+}
+
+.cad-popup-close {
+    position: absolute;
+    top: 15px;
+    right: 15px;
+    background: transparent;
+    border: 2px solid #404040;
+    color: #d4d4d4;
+    width: 40px;
+    height: 40px;
+    cursor: pointer;
+    font-size: 20px;
+    font-weight: 700;
+    transition: all 0.3s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.cad-popup-close:hover {
+    border-color: #d4d4d4;
+    background: rgba(212, 212, 212, 0.1);
+    transform: rotate(90deg);
+    box-shadow: 0 0 10px rgba(212, 212, 212, 0.3);
+}
+
+.cad-popup-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 25px;
+    padding-bottom: 20px;
+    border-bottom: 2px solid #404040;
+    gap: 15px;
+}
+
+.cad-popup-header h3 {
+    color: #d4d4d4;
+    font-size: 20px;
+    margin: 0;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    font-weight: 700;
+}
+
+.popup-active-badge {
+    background: #05dff7;
+    color: #0a0a0a;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 3px;
+    letter-spacing: 1px;
+    animation: badge-pulse 2s infinite;
+    white-space: nowrap;
+}
+
+.cad-popup-body {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+.cad-popup-info {
+    display: grid;
+    grid-template-columns: 100px 1fr auto;
+    align-items: center;
+    gap: 15px;
+    padding: 12px 15px;
+    background: rgba(0, 0, 0, 0.4);
+    border: 1px solid #2a2a2a;
+}
+
+.cad-popup-label {
+    color: #808080;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.cad-popup-value {
+    color: #d4d4d4;
+    font-size: 13px;
+    letter-spacing: 1px;
+    word-break: break-all;
+    font-weight: 500;
+}
+
+.cad-popup-copy {
+    background: transparent;
+    border: 1px solid #404040;
+    color: #d4d4d4;
+    cursor: pointer;
+    padding: 8px 15px;
+    font-size: 10px;
+    font-weight: 600;
+    transition: all 0.3s;
+    font-family: 'Orbitron', monospace;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.cad-popup-copy:hover {
+    border-color: #d4d4d4;
+    background: rgba(212, 212, 212, 0.1);
+    box-shadow: 0 0 10px rgba(212, 212, 212, 0.3);
+}
+
+.cad-popup-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.cad-popup-select {
+    width: 100%;
+    padding: 15px;
+    background: transparent;
+    color: #22c55e;
+    border: 2px solid #22c55e;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.3s;
+    font-family: 'Orbitron', monospace;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+}
+
+.cad-popup-select:hover {
+    background: rgba(34, 197, 94, 0.1);
+    box-shadow: 0 0 15px rgba(34, 197, 94, 0.4);
+}
+
+.cad-popup-select.active {
+    background: #22c55e;
+    color: #0a0a0a;
+    font-weight: 900;
+}
+
+.cad-popup-btn {
+    display: block;
+    width: 100%;
+    padding: 18px;
+    background: #d4d4d4;
+    color: #0a0a0a;
+    text-decoration: none;
+    text-align: center;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    transition: all 0.3s;
+    position: relative;
+    overflow: hidden;
+}
+
+.cad-popup-btn::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+    transition: left 0.5s;
+}
+
+.cad-popup-btn:hover {
+    box-shadow: 0 0 25px rgba(212, 212, 212, 0.6);
+    transform: translateY(-2px);
+}
+
+.cad-popup-btn:hover::before {
+    left: 100%;
+}
+
+/* Mobile Responsive 改善 */
+@media (max-width: 768px) {
+    .cad-controls {
+        top: 10px;
+        right: 10px;
+        gap: 5px;
+    }
+    
+    .cad-zoom-btn {
+        width: 45px;
+        height: 45px;
+        font-size: 20px;
+    }
+    
+    .cad-legend {
+        bottom: 10px;
+        left: 10px;
+        padding: 15px;
+        gap: 10px;
+    }
+    
+    .legend-item {
+        font-size: 10px;
+        gap: 10px;
+    }
+    
+    .legend-dot {
+        width: 14px;
+        height: 14px;
+    }
+    
+    .cad-info {
+        top: 10px;
+        left: 10px;
+        padding: 10px 15px;
+    }
+    
+    .cad-info-text {
+        font-size: 10px;
+    }
+    
+    .cad-marker-icon {
+        width: 35px;
+        height: 35px;
+    }
+    
+    .cad-marker-label {
+        font-size: 9px;
+        padding: 3px 8px;
+    }
+    
+    .cad-popup-content {
+        padding: 25px 20px;
+        max-width: 95%;
+    }
+    
+    .cad-popup-header h3 {
+        font-size: 16px;
+    }
+    
+    .cad-popup-info {
+        grid-template-columns: 70px 1fr auto;
+        padding: 10px 12px;
+        gap: 10px;
+    }
+    
+    .cad-popup-copy {
+        padding: 6px 12px;
+        font-size: 9px;
+    }
+}
+
+@media (max-width: 480px) {
+    .cad-marker-icon {
+        width: 30px;
+        height: 30px;
+    }
+    
+    .cad-controls {
+        gap: 3px;
+    }
+    
+    .cad-zoom-btn {
+        width: 40px;
+        height: 40px;
+        font-size: 18px;
+    }
+    
+    .cad-legend {
+        padding: 12px;
+        gap: 8px;
+    }
+    
+    .legend-item {
+        font-size: 9px;
+    }
+    
+    .cad-popup-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    
+    .cad-popup-info {
+        grid-template-columns: 1fr;
+        gap: 8px;
+    }
+    
+    .cad-popup-label {
+        font-size: 10px;
+    }
+    
+    .cad-popup-value {
+        font-size: 12px;
+    }
+}
+
+/* Fullscreen Mode */
+.cad-viewer:-webkit-full-screen {
+    width: 100%;
+    height: 100%;
+}
+
+.cad-viewer:-moz-full-screen {
+    width: 100%;
+    height: 100%;
+}
+
+.cad-viewer:fullscreen {
+    width: 100%;
+    height: 100%;
+}
