@@ -606,29 +606,6 @@ input::placeholder {
     box-shadow: 0 0 25px rgba(212, 212, 212, 0.7);
 }
 
-.camera-label-marker.position-top {
-    top: -30px;
-    bottom: auto;
-}
-
-.camera-label-marker.position-right {
-    left: 50px;
-    top: 50%;
-    transform: translateY(-50%);
-}
-
-.camera-label-marker.position-left {
-    right: 50px;
-    left: auto;
-    top: 50%;
-    transform: translateY(-50%);
-}
-
-.camera-label-marker.position-bottom {
-    top: 50px;
-    bottom: auto;
-}
-
 .camera-icon {
     transition: all 0.3s;
 }
@@ -1372,14 +1349,13 @@ input::placeholder {
     position: absolute;
     top: -10px;
     right: -10px;
-    background: #3b82f6;
-    color: #ffffff;
+    background: #0a0a0a;
+    color: #05dff7;
     font-size: 8px;
     font-weight: 700;
     padding: 3px 6px;
     border-radius: 2px;
     letter-spacing: 1px;
-    box-shadow: 0 0 10px rgba(59, 130, 246, 0.8);
     animation: badge-pulse 2s infinite;
 }
 
@@ -1477,7 +1453,6 @@ input::placeholder {
     transition: all 0.3s;
     z-index: 10;
     pointer-events: auto;
-    transform-origin: center center;
 }
 
 .cad-marker:hover {
@@ -1941,6 +1916,4 @@ input::placeholder {
         transform: translate(-50%, -50%) scale(1.1);
     }
 }
-
-
 
