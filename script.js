@@ -331,6 +331,22 @@ function renderSidebar() {
     updateSidebarMultiviewButton();
 }
 
+function centerMapOnCamera(cameraId) {
+    const site = allSites.find(s => s.id === cameraId);
+    if (site && site.lat && site.lng && map) {
+        map.setView([site.lat, site.lng], 18, {
+            animate: true,
+            duration: 0.5
+        });
+        
+        // マーカーのポップアップを開く
+        const markerData = markers.find(m => m.site.id === cameraId);
+        if (markerData) {
+            markerData.marker.openPopup();
+        }
+    }
+}
+
 function updateSidebarMultiviewButton() {
     const btn = document.getElementById('sidebarMultiviewBtn');
     const countEl = document.getElementById('sidebarSelectedCount');
@@ -799,6 +815,7 @@ function initCADView() {
     }, { passive: false });
 }
 })();
+
 
 
 
