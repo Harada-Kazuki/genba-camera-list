@@ -1394,6 +1394,12 @@ input::placeholder {
     font-weight: 600;
     color: #d4d4d4;
     letter-spacing: 1px;
+    cursor: pointer;
+    transition: color 0.3s;
+}
+
+.sidebar-item-name:hover {
+    color: #3b82f6;
 }
 
 .active-badge {
@@ -1594,8 +1600,8 @@ input::placeholder {
 }
 
 .cad-marker-icon {
-    width: 40px;
-    height: 40px;
+    width: 30px;
+    height: 30px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1616,50 +1622,74 @@ input::placeholder {
 
 .cad-marker.active .cad-camera-icon-img,
 .cad-marker.active .cad-camera-icon-default {
-    filter: drop-shadow(0 0 15px rgba(212, 212, 212, 1));
-    animation: cad-icon-pulse 2s infinite;
+    filter: drop-shadow(0 0 15px rgba(59, 130, 246, 1));
+    animation: cad-icon-sonar 2s infinite;
 }
 
-@keyframes cad-icon-pulse {
+@keyframes cad-icon-sonar {
     0%, 100% { 
-        filter: drop-shadow(0 0 15px rgba(212, 212, 212, 1));
+        filter: drop-shadow(0 0 15px rgba(59, 130, 246, 1));
     }
     50% { 
-        filter: drop-shadow(0 0 25px rgba(212, 212, 212, 1));
+        filter: drop-shadow(0 0 25px rgba(59, 130, 246, 1));
+    }
+}
+
+.cad-marker.active::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 100%;
+    height: 100%;
+    border: 2px solid rgba(59, 130, 246, 0.6);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    animation: sonar-pulse 2s infinite;
+}
+
+.cad-marker.active::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 100%;
+    height: 100%;
+    border: 2px solid rgba(59, 130, 246, 0.4);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    animation: sonar-pulse 2s infinite 0.5s;
+}
+
+@keyframes sonar-pulse {
+    0% {
+        width: 100%;
+        height: 100%;
+        opacity: 1;
+    }
+    100% {
+        width: 250%;
+        height: 250%;
+        opacity: 0;
     }
 }
 
 .cad-marker-label {
-    position: absolute;
-    top: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-    background: rgba(20, 20, 20, 0.95);
-    border: 1px solid #d4d4d4;
-    color: #d4d4d4;
-    padding: 4px 8px;
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 1px;
-    text-transform: uppercase;
-    white-space: nowrap;
-    margin-top: 5px;
-    pointer-events: none;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+    display: none;
 }
 
 .cad-active-badge {
     position: absolute;
     top: -8px;
     right: -8px;
-    background: #d4d4d4;
-    color: #0a0a0a;
+    background: #3b82f6;
+    color: #ffffff;
     font-size: 7px;
     font-weight: 700;
     padding: 2px 5px;
     border-radius: 2px;
     letter-spacing: 0.5px;
-    box-shadow: 0 0 10px rgba(212, 212, 212, 0.8);
+    box-shadow: 0 0 10px rgba(59, 130, 246, 0.8);
     animation: badge-pulse 2s infinite;
 }
 
@@ -2026,11 +2056,3 @@ input::placeholder {
     }
 }
 
-.cad-marker-icon {
-    width: 30px;
-    height: 30px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-}
