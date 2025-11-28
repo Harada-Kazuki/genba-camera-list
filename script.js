@@ -220,6 +220,209 @@ function initMap() {
                 isExternalLink = false;
             }
 
+                    const direction = (site.direction || 'default').toLowerCase();
+        const iconFileName = `camera-${direction}.png`;
+        
+        marker.innerHTML = `
+            <div class="cad-marker-icon">
+                <img src="${iconFileName}" alt="camera" class="cad-camera-icon-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                <div class="cad-camera-icon-default" style="display:none;">📹</div>
+            </div>
+            <div class="cad-marker-label">${site.name}</div>
+            ${site.isActive ? '<div class="cad-active-badge">ACTIVE</div>' : ''}
+        `;
+        
+        // クリックイベント
+        marker.addEventListener('click', (e) => {
+            e.stopPropagation();
+            showMarkerPopup(site, viewerUrl, isExternalLink, canAddToMultiView);
+        });
+        
+        cadMarkersContainer.appendChild(marker);
+        
+        // 初期スケールを適用
+        const scale = 1 / cadZoom;
+        marker.style.transform = `translate(-50%, -50%) scale(${scale})`;
+    }
+    
+    function showMarkerPopup(site, viewerUrl, isExternalLink, canAddToMultiView) {
+        const isSelected = selectedCameras.some(cam => cam.id === site.id);
+        
+        const popup = document.createElement('div');
+        popup.className = 'cad-popup';
+        popup.innerHTML = `
+            <div class="cad-popup-overlay"></div>
+            <div class="cad-popup-content">
+                <button class="cad-popup-close">✕</button>
+                <div class="cad-popup-header">
+                    <h3>${site.name}</h3>
+                    ${site.isActive ? '<span class="popup-active-badge">ACTIVE</span>' : ''}
+                </div>
+                <div class="cad-popup-body">
+                    ${site.id ? `
+                    <div class="cad-popup-info">
+                        <span class="cad-popup-label">ID:</span>
+                        <span class="cad-popup-value">${site.id}</span>
+                        <button class="cad-popup-copy" onclick="copyToClipboard('${site.id.replace(/'/g, "\\'")}'); event.stopPropagation();">COPY</button>
+                    </div>
+                    ` : ''}
+                    ${site.password ? `
+                    <div class="cad-popup-info">
+                        <span class="cad-popup-label">PASS:</span>
+                        <span class="cad-popup-value">${site.password}</span>
+                        <button class="cad-popup-copy" onclick="copyToClipboard('${site.password.replace(/'/g, "\\'")}'); event.stopPropagation();">COPY</button>
+                    </div>
+                    ` : ''}
+                    ${site.direction ? `
+                    <div class="cad-popup-info">
+                        <span class="cad-popup-label">DIRECTION:</span>
+                        <span class="cad-popup-value">${site.direction.toUpperCase()}</span>
+                    </div>
+                    ` : ''}
+                </div>
+                <div class="cad-popup-actions">
+                    ${canAddToMultiView ? `
+                    <button class="cad-popup-select ${isSelected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', event); this.classList.toggle('active'); this.textContent = this.classList.contains('active') ? '✓ SELECTED' : '+ SELECT';">
+                        ${isSelected ? '✓ SELECTED' : '+ SELECT'}
+                    </button>
+                    ` : ''}
+                    ${viewerUrl ? `
+                    <a href="${viewerUrl}" class="cad-popup-btn" ${isExternalLink ? 'target="_blank" rel="noopener noreferrer"' : ''}>
+                        OPEN CAMERA
+                    </a>
+                    ` : ''}
+                </div>
+            </div>
+        `;
+        
+        document.body.appendChild(popup);
+        
+        // 閉じるボタンとオーバーレイのクリックイベント
+        const closeBtn = popup.querySelector('.cad-popup-close');
+        const overlay = popup.querySelector('.cad-popup-overlay');
+        
+        closeBtn.addEventListener('click', () => popup.remove());
+        overlay.addEventListener('click', () => popup.remove());
+        
+        setTimeout(() => popup.classList.add('show'), 10);
+    }
+    
+    // ズーム機能
+    document.getElementById('cadZoomIn').addEventListener('click', () => {
+        cadZoom = Math.min(cadZoom + 0.3, 5);
+        updateCADTransform();
+    });
+    
+    document.getElementById('cadZoomOut').addEventListener('click', () => {
+        cadZoom = Math.max(cadZoom - 0.3, 0.5);
+        updateCADTransform();
+    });
+    
+    document.getElementById('cadZoomReset').addEventListener('click', () => {
+        cadZoom = 1;
+        cadPanX = 0;
+        cadPanY = 0;
+        updateCADTransform();
+    });
+    
+    document.getElementById('cadFullscreen').addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+            cadContainer.requestFullscreen().catch(err => {
+                console.error('Fullscreen error:', err);
+            });
+        } else {
+            document.exitFullscreen();
+        }
+    });
+    
+    function updateCADTransform() {
+        cadCanvas.style.transform = `scale(${cadZoom}) translate(${cadPanX}px, ${cadPanY}px)`;
+        
+        // マーカーのサイズを逆スケールで調整
+        const markers = document.querySelectorAll('.cad-marker');
+        markers.forEach(marker => {
+            const scale = 1 / cadZoom;
+            marker.style.transform = `translate(-50%, -50%) scale(${scale})`;
+        });
+    }
+    
+    // マウスホイールでズーム
+    cadContainer.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const delta = e.deltaY > 0 ? -0.1 : 0.1;
+        cadZoom = Math.max(0.5, Math.min(5, cadZoom + delta));
+        updateCADTransform();
+    }, { passive: false });
+    
+    // ドラッグでパン
+    cadCanvas.addEventListener('mousedown', (e) => {
+        if (e.target === cadImage || e.target === cadCanvas) {
+            isDragging = true;
+            startX = e.clientX - cadPanX;
+            startY = e.clientY - cadPanY;
+            cadCanvas.style.cursor = 'grabbing';
+        }
+    });
+    
+    document.addEventListener('mousemove', (e) => {
+        if (isDragging) {
+            cadPanX = e.clientX - startX;
+            cadPanY = e.clientY - startY;
+            updateCADTransform();
+        }
+    });
+    
+    document.addEventListener('mouseup', () => {
+        if (isDragging) {
+            isDragging = false;
+            cadCanvas.style.cursor = 'grab';
+        }
+    });
+    
+    // タッチ操作対応
+    let touchStartDistance = 0;
+    let lastTouchX = 0;
+    let lastTouchY = 0;
+    
+    cadCanvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) {
+            // ピンチズーム開始
+            const dx = e.touches[0].clientX - e.touches[1].clientX;
+            const dy = e.touches[0].clientY - e.touches[1].clientY;
+            touchStartDistance = Math.sqrt(dx * dx + dy * dy);
+        } else if (e.touches.length === 1) {
+            // パン開始
+            lastTouchX = e.touches[0].clientX;
+            lastTouchY = e.touches[0].clientY;
+        }
+    });
+    
+    cadCanvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        
+        if (e.touches.length === 2) {
+            // ピンチズーム
+            const dx = e.touches[0].clientX - e.touches[1].clientX;
+            const dy = e.touches[0].clientY - e.touches[1].clientY;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            const scale = distance / touchStartDistance;
+            cadZoom = Math.max(0.5, Math.min(5, cadZoom * scale));
+            touchStartDistance = distance;
+            updateCADTransform();
+        } else if (e.touches.length === 1) {
+            // パン
+            const deltaX = e.touches[0].clientX - lastTouchX;
+            const deltaY = e.touches[0].clientY - lastTouchY;
+            cadPanX += deltaX;
+            cadPanY += deltaY;
+            lastTouchX = e.touches[0].clientX;
+            lastTouchY = e.touches[0].clientY;
+            updateCADTransform();
+        }
+    }, { passive: false });
+}
+};
+
             // カメラの向きに応じたアイコン画像を取得
             const direction = (site.direction || 'default').toLowerCase();
             const iconFileName = `camera-${direction}.png`;
@@ -276,9 +479,6 @@ function initMap() {
             });
 
             markers.push({ marker, site });
-        }
-    });
-}
 
 function renderSidebar() {
     const sidebarList = document.getElementById('sidebarList');
@@ -359,6 +559,57 @@ function updateSidebarMultiviewButton() {
         btn.style.display = 'none';
         countEl.textContent = '0 SELECTED';
     }
+}
+
+function calculateLabelPosition(currentSite, allSites) {
+    if (!currentSite.lat || !currentSite.lng) return '';
+    
+    // 現在のサイトから50m以内の他のカメラを探す
+    const nearbyThreshold = 0.0005; // 約50m
+    
+    const nearbyCameras = allSites.filter(site => {
+        if (site.id === currentSite.id || !site.lat || !site.lng) return false;
+        const latDiff = Math.abs(site.lat - currentSite.lat);
+        const lngDiff = Math.abs(site.lng - currentSite.lng);
+        return latDiff < nearbyThreshold && lngDiff < nearbyThreshold;
+    });
+    
+    if (nearbyCameras.length === 0) return '';
+    
+    // 周囲のカメラの位置に基づいて最適な位置を決定
+    const directions = {
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0
+    };
+    
+    nearbyCameras.forEach(site => {
+        const latDiff = site.lat - currentSite.lat;
+        const lngDiff = site.lng - currentSite.lng;
+        
+        if (Math.abs(latDiff) > Math.abs(lngDiff)) {
+            if (latDiff > 0) directions.top++;
+            else directions.bottom++;
+        } else {
+            if (lngDiff > 0) directions.right++;
+            else directions.left++;
+        }
+    });
+    
+    // 最も空いている方向を選択
+    const minDirection = Object.keys(directions).reduce((a, b) => 
+        directions[a] < directions[b] ? a : b
+    );
+    
+    const positionMap = {
+        'top': 'position-top',
+        'right': 'position-right',
+        'bottom': 'position-bottom',
+        'left': 'position-left'
+    };
+    
+    return positionMap[minDirection] || '';
 }
 
 function copyToClipboard(text) {
@@ -815,3 +1066,4 @@ function initCADView() {
     }, { passive: false });
 }
 })();
+
