@@ -315,7 +315,7 @@ function renderSidebar() {
         
         return `
         <div class="sidebar-item ${isSelected ? 'selected' : ''} ${isActive ? 'active-camera' : ''}" data-site-id="${site.id}">
-            <div class="sidebar-item-header">
+            <div class="sidebar-item-header" onclick="centerMapOnCamera('${site.id}')">
                 <div class="sidebar-item-name">${site.name}</div>
                 ${isActive ? '<span class="active-badge">ACTIVE</span>' : ''}
             </div>
@@ -799,6 +799,7 @@ function initCADView() {
     }, { passive: false });
 }
 })();
+
 
 
 
