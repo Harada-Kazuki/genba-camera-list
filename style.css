@@ -1227,56 +1227,195 @@ input::placeholder {
     box-shadow: 0 0 15px rgba(212, 212, 212, 0.4);
 }
 
-.custom-camera-marker.active-marker {
+.custom-camera-marker:hover .camera-marker-default {
+    transform: scale(1.2);
+    box-shadow: 0 0 25px rgba(212, 212, 212, 0.7);
+}
+
+.camera-label-marker {
+    background: rgba(20, 20, 20, 0.95);
+    border: 1px solid #d4d4d4;
+    color: #d4d4d4;
+    padding: 4px 8px;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+    text-align: center;
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Map View Container */
+.map-view-container {
+    display: flex;
+    gap: 20px;
+    height: 70vh;
+    min-height: 500px;
+}
+
+.map-main {
+    flex: 1;
     position: relative;
 }
 
-.custom-camera-marker.active-marker .camera-icon-img {
-    filter: drop-shadow(0 0 15px rgba(59, 130, 246, 1));
-    animation: marker-glow 2s infinite;
-}
-
-.custom-camera-marker.active-marker .camera-marker-default {
-    box-shadow: 0 0 25px rgba(59, 130, 246, 0.8);
-    animation: marker-glow 2s infinite;
-    border-color: #3b82f6;
-}
-
-@keyframes marker-glow {
-    0%, 100% { 
-        filter: drop-shadow(0 0 15px rgba(59, 130, 246, 1));
-    }
-    50% { 
-        filter: drop-shadow(0 0 25px rgba(59, 130, 246, 1));
-    }
-}
-
-.custom-camera-marker.active-marker::before {
-    content: '';
+.map-mode-switch {
     position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 60px;
-    height: 60px;
-    border: 2px solid rgba(59, 130, 246, 0.6);
-    border-radius: 50%;
-    transform: translate(-50%, -50%);
-    animation: sonar-pulse 2s infinite;
-    pointer-events: none;
+    top: 15px;
+    left: 50px;
+    z-index: 1000;
+    display: flex;
+    gap: 5px;
+    background: rgba(20, 20, 20, 0.95);
+    border: 1px solid #404040;
+    padding: 5px;
 }
 
-.custom-camera-marker.active-marker::after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 60px;
-    height: 60px;
-    border: 2px solid rgba(59, 130, 246, 0.4);
-    border-radius: 50%;
-    transform: translate(-50%, -50%);
-    animation: sonar-pulse 2s infinite 0.5s;
-    pointer-events: none;
+.mode-btn {
+    padding: 10px 20px;
+    background: transparent;
+    color: #808080;
+    border: none;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.3s;
+    font-family: 'Orbitron', monospace;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.mode-btn:hover {
+    color: #d4d4d4;
+    background: rgba(212, 212, 212, 0.05);
+}
+
+.mode-btn.active {
+    background: #d4d4d4;
+    color: #0a0a0a;
+    font-weight: 700;
+}
+
+#cadContainer {
+    width: 100%;
+    height: 100%;
+    background: rgba(20, 20, 20, 0.95);
+    border: 1px solid #404040;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #808080;
+    font-size: 14px;
+    letter-spacing: 2px;
+}
+
+#cadContainer::before {
+    content: 'CAD VIEW - COMING SOON';
+}
+
+/* Sidebar */
+.map-sidebar {
+    width: 350px;
+    background: rgba(20, 20, 20, 0.95);
+    border: 1px solid #404040;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.sidebar-header {
+    padding: 20px;
+    border-bottom: 1px solid #404040;
+    background: rgba(0, 0, 0, 0.5);
+}
+
+.sidebar-header h3 {
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #d4d4d4;
+    margin-bottom: 10px;
+}
+
+.selected-count {
+    font-size: 10px;
+    color: #808080;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.sidebar-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+}
+
+.sidebar-item {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid #2a2a2a;
+    padding: 12px 15px;
+    margin-bottom: 8px;
+    cursor: pointer;
+    transition: all 0.3s;
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+
+.sidebar-item:hover {
+    border-color: #404040;
+    background: rgba(0, 0, 0, 0.5);
+}
+
+.sidebar-item.selected {
+    border-color: #22c55e;
+    background: rgba(34, 197, 94, 0.1);
+}
+
+.sidebar-item.active-camera {
+    border-left: 3px solid #05dff7;
+    box-shadow: 0 0 15px rgba(212, 212, 212, 0.2);
+}
+
+.sidebar-item-header {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.sidebar-item-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: #d4d4d4;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: color 0.3s;
+}
+
+.sidebar-item-name:hover {
+    color: #3b82f6;
+}
+
+.active-badge {
+    display: inline-block;
+    font-size: 9px;
+    color: #05dff7;
+    background: rgba(212, 212, 212, 0.2);
+    padding: 3px 8px;
+    border: 1px solid #05dff7;
+    letter-spacing: 1px;
+    animation: badge-pulse 2s infinite;
+}
+
+@keyframes badge-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
 }
 
 .sidebar-select-btn {
@@ -1916,4 +2055,3 @@ input::placeholder {
         transform: translate(-50%, -50%) scale(1.1);
     }
 }
-
