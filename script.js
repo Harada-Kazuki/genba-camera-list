@@ -25,8 +25,8 @@ function clearToken() {
 document.getElementById('loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     
-    const id = document.getElementById('Auth_Id').value;
-    const password = document.getElementById('Auth_Password').value;
+    const id = document.getElementById('loginId').value;
+    const password = document.getElementById('loginPassword').value;
     const errorElement = document.getElementById('loginError');
     const loadingElement = document.getElementById('loginLoading');
     const loginBtn = document.getElementById('loginBtn');
@@ -876,5 +876,3 @@ function initCADView() {
         marker.style.top = `${y}%`;
         
         // カ
-
-
