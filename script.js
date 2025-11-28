@@ -816,7 +816,3 @@ function initCADView() {
 }
 })();
 
-
-
-
-
