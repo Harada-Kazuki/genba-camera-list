@@ -2025,3 +2025,12 @@ input::placeholder {
         transform: translate(-50%, -50%) scale(1.1);
     }
 }
+
+.cad-marker-icon {
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+}
