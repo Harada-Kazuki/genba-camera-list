@@ -226,15 +226,15 @@ function initMap() {
             const isActive = site.isActive || false;
             
             // マーカーのHTMLを生成
+            const labelPosition = calculateLabelPosition(site, allSites);
             const markerHtml = `
                 <div class="custom-camera-marker ${isActive ? 'active-marker' : ''}">
                     <img src="${iconFileName}" alt="camera" class="camera-icon-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                     <div class="camera-marker-default" style="display:none;">📹</div>
-                    <div class="camera-label-marker">${site.name}</div>
+                    <div class="camera-label-marker ${labelPosition}">${site.name}</div>
                     ${isActive ? '<div class="active-indicator">ACTIVE</div>' : ''}
                 </div>
             `;
-
             const marker = L.marker([site.lat, site.lng], {
                 icon: L.divIcon({
                     className: 'custom-marker',
@@ -345,6 +345,58 @@ function centerMapOnCamera(cameraId) {
             markerData.marker.openPopup();
         }
     }
+}
+
+function calculateLabelPosition(currentSite, allSites) {
+    if (!currentSite.lat || !currentSite.lng) return '';
+    
+    // 現在のサイトから50m以内の他のカメラを探す
+    const nearbyThreshold = 0.0005; // 約50m
+    const positions = ['', 'position-top', 'position-right', 'position-left', 'position-bottom'];
+    
+    const nearbyCameras = allSites.filter(site => {
+        if (site.id === currentSite.id || !site.lat || !site.lng) return false;
+        const latDiff = Math.abs(site.lat - currentSite.lat);
+        const lngDiff = Math.abs(site.lng - currentSite.lng);
+        return latDiff < nearbyThreshold && lngDiff < nearbyThreshold;
+    });
+    
+    if (nearbyCameras.length === 0) return '';
+    
+    // 周囲のカメラの位置に基づいて最適な位置を決定
+    const directions = {
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0
+    };
+    
+    nearbyCameras.forEach(site => {
+        const latDiff = site.lat - currentSite.lat;
+        const lngDiff = site.lng - currentSite.lng;
+        
+        if (Math.abs(latDiff) > Math.abs(lngDiff)) {
+            if (latDiff > 0) directions.top++;
+            else directions.bottom++;
+        } else {
+            if (lngDiff > 0) directions.right++;
+            else directions.left++;
+        }
+    });
+    
+    // 最も空いている方向を選択
+    const minDirection = Object.keys(directions).reduce((a, b) => 
+        directions[a] < directions[b] ? a : b
+    );
+    
+    const positionMap = {
+        'top': 'position-top',
+        'right': 'position-right',
+        'bottom': 'position-bottom',
+        'left': 'position-left'
+    };
+    
+    return positionMap[minDirection] || '';
 }
 
 function updateSidebarMultiviewButton() {
@@ -643,6 +695,10 @@ function initCADView() {
         });
         
         cadMarkersContainer.appendChild(marker);
+        
+        // 初期スケールを適用
+        const scale = 1 / cadZoom;
+        marker.style.transform = `translate(-50%, -50%) scale(${scale})`;
     }
     
     function showMarkerPopup(site, viewerUrl, isExternalLink, canAddToMultiView) {
@@ -737,6 +793,13 @@ function initCADView() {
     
     function updateCADTransform() {
         cadCanvas.style.transform = `scale(${cadZoom}) translate(${cadPanX}px, ${cadPanY}px)`;
+        
+        // マーカーのサイズを逆スケールで調整
+        const markers = document.querySelectorAll('.cad-marker');
+        markers.forEach(marker => {
+            const scale = 1 / cadZoom;
+            marker.style.transform = `translate(-50%, -50%) scale(${scale})`;
+        });
     }
     
     // マウスホイールでズーム
@@ -815,6 +878,7 @@ function initCADView() {
     }, { passive: false });
 }
 })();
+
 
 
 
