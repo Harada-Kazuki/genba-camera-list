@@ -467,7 +467,7 @@ function showSitesView() {
 function initCADView() {
     const cadContainer = document.getElementById('cadContainer');
     
-    const cadImagePath = 'cad-plan.png';
+    const cadImagePath = 'cad-floorplan.png';
     
     cadContainer.innerHTML = `
         <div class="cad-viewer">
@@ -764,6 +764,7 @@ function initCADView() {
         }
     }
 })();
+
 
 
 
