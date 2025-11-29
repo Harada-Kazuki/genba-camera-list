@@ -1446,6 +1446,7 @@ input::placeholder {
 .sidebar-item.active-camera {
     border-left: 3px solid #05dff7;
     box-shadow: 0 0 15px rgba(212, 212, 212, 0.2);
+    animation: sonar-pulse 2s infinite;
 }
 
 .sidebar-item-header {
@@ -2912,4 +2913,5 @@ input::placeholder {
         min-width: 260px;
     }
 }
+
 
