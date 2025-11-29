@@ -2911,14 +2911,28 @@ input::placeholder {
         min-width: 260px;
     }
 }
+/* リストビューのACTIVEカード表示 */
+.site-card.active-card {
+    border-left: 3px solid #05dff7;
+    box-shadow: 0 0 20px rgba(5, 223, 247, 0.2);
+}
 
+.site-name-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+}
 
+.site-name-wrapper .active-badge {
+    font-size: 8px;
+    padding: 3px 6px;
+}
 
-
-
-
-
-
-
-
-
+@media (max-width: 768px) {
+    .site-name-wrapper {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 5px;
+    }
+}
