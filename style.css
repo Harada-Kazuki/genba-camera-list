@@ -1983,7 +1983,6 @@ input::placeholder {
 .cad-popup-close:hover {
     border-color: #d4d4d4;
     background: rgba(212, 212, 212, 0.1);
-    transform: rotate(90deg);
 }
 
 .cad-popup-header {
@@ -2911,6 +2910,7 @@ input::placeholder {
         gap: 5px;
     }
 }
+
 
 
 
