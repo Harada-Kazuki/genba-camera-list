@@ -195,6 +195,7 @@ function initMap() {
             
             let viewerUrl;
             let isExternalLink = false;
+            let canAddToMultiView = false;
             
             if (site.redirectUrl && site.redirectUrl.trim() !== '') {
                 viewerUrl = site.redirectUrl;
@@ -205,6 +206,7 @@ function initMap() {
             } else {
                 viewerUrl = `viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}`;
                 isExternalLink = false;
+                canAddToMultiView = true;
             }
 
             const direction = (site.direction || 'default').toLowerCase();
@@ -229,23 +231,41 @@ function initMap() {
                 })
             }).addTo(map);
 
+            const isSelected = selectedCameras.some(cam => cam.id === site.id);
+
             const popupContent = `
                 <div class="popup-content">
-                    <div class="popup-title">${site.name}</div>
+                    <div class="popup-title">
+                        ${site.name}
+                        ${site.isActive ? '<span class="popup-active-badge">ACTIVE</span>' : ''}
+                    </div>
                     <div class="popup-info">
                         ${site.id ? `
                         <div class="popup-info-item">
                             <span class="popup-label">ID:</span>
                             <span class="popup-value">${site.id}</span>
+                            <button class="popup-copy" onclick="copyToClipboard('${site.id.replace(/'/g, "\\'")}'); event.stopPropagation();">COPY</button>
                         </div>
                         ` : ''}
                         ${site.password ? `
                         <div class="popup-info-item">
                             <span class="popup-label">PASS:</span>
                             <span class="popup-value">${site.password}</span>
+                            <button class="popup-copy" onclick="copyToClipboard('${site.password.replace(/'/g, "\\'")}'); event.stopPropagation();">COPY</button>
+                        </div>
+                        ` : ''}
+                        ${site.direction ? `
+                        <div class="popup-direction-item">
+                            <span class="popup-label">DIRECTION:</span>
+                            <span class="popup-value">${site.direction.toUpperCase()}</span>
                         </div>
                         ` : ''}
                     </div>
+                    ${canAddToMultiView ? `
+                    <button class="popup-select-btn ${isSelected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', event); event.target.classList.toggle('active'); event.target.textContent = event.target.classList.contains('active') ? '✓ SELECTED' : '+ SELECT';">
+                        ${isSelected ? '✓ SELECTED' : '+ SELECT'}
+                    </button>
+                    ` : ''}
                     ${(site.redirectUrl || site.url || !isSafie) ? `
                     <a href="${viewerUrl}" class="popup-btn" ${isExternalLink ? 'target="_blank" rel="noopener noreferrer"' : ''}>
                         OPEN CAMERA
@@ -255,7 +275,7 @@ function initMap() {
             `;
 
             marker.bindPopup(popupContent, {
-                maxWidth: 300,
+                maxWidth: 350,
                 className: 'camera-popup'
             });
 
@@ -487,7 +507,7 @@ function initCADView() {
                 </div>
             </div>
             <div class="cad-info">
-                <div class="cad-info-text">新須崎橋現場平面図</div>
+                <div class="cad-info-text">CAD FLOOR PLAN</div>
             </div>
         </div>
     `;
@@ -502,7 +522,6 @@ function initCADView() {
     let isDragging = false;
     let startX = 0;
     let startY = 0;
-    let maxZoom = 13;
     
     cadImage.onload = () => {
         placeCameraMarkers();
@@ -776,5 +795,3 @@ function initCADView() {
         }
     }
 })();
-
-
