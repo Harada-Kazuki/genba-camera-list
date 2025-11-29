@@ -487,7 +487,7 @@ function initCADView() {
                 </div>
             </div>
             <div class="cad-info">
-                <div class="cad-info-text">CAD FLOOR PLAN</div>
+                <div class="cad-info-text">新須崎橋現場平面図</div>
             </div>
         </div>
     `;
@@ -775,3 +775,4 @@ function initCADView() {
         }
     }
 })();
+
