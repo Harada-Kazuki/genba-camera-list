@@ -1476,6 +1476,7 @@ input::placeholder {
     padding: 3px 8px;
     border: 1px solid #05dff7;
     letter-spacing: 1px;
+    animation: badge-pulse 2s infinite;
 }
 
 @keyframes badge-pulse {
@@ -1811,6 +1812,7 @@ input::placeholder {
     border-radius: 2px;
     letter-spacing: 0.5px;
     box-shadow: 0 0 10px rgba(59, 130, 246, 0.8);
+    animation: badge-pulse 2s infinite;
 }
 
 /* CAD Controls */
@@ -2009,6 +2011,7 @@ input::placeholder {
     padding: 4px 8px;
     border-radius: 2px;
     letter-spacing: 1px;
+    animation: badge-pulse 2s infinite;
 }
 
 .cad-popup-body {
@@ -2391,11 +2394,9 @@ input::placeholder {
 @keyframes badge-pulse {
     0%, 100% { 
         opacity: 1;
-        transform: scale(1);
     }
     50% { 
-        opacity: 0.7;
-        transform: scale(1.1);
+        opacity: 0.6;
     }
 }
 
@@ -2910,6 +2911,7 @@ input::placeholder {
         min-width: 260px;
     }
 }
+
 
 
 
