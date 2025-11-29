@@ -242,15 +242,14 @@ function initMap() {
                         ${site.name}
                         ${site.isActive ? '<span class="popup-active-badge">ACTIVE</span>' : ''}
                     </div>
+                    ${site.direction ? `
                     <div class="popup-info">
-                        ${site.id ? `
-                        ${site.direction ? `
                         <div class="popup-direction-item">
                             <span class="popup-label">DIRECTION:</span>
                             <span class="popup-value">${site.direction.toUpperCase()}</span>
                         </div>
-                        ` : ''}
                     </div>
+                    ` : ''}
                     ${canAddToMultiView ? `
                     <button class="popup-select-btn ${isSelected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', event); event.target.classList.toggle('active'); event.target.textContent = event.target.classList.contains('active') ? '✓ SELECTED' : '+ SELECT';">
                         ${isSelected ? '✓ SELECTED' : '+ SELECT'}
@@ -771,4 +770,5 @@ function initCADView() {
         }
     }
 })();
+
 
