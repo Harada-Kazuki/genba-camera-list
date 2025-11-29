@@ -2559,31 +2559,6 @@ input::placeholder {
     overflow-y: auto;
 }
 
-.cad-popup-close {
-    position: absolute;
-    top: 15px;
-    right: 15px;
-    background: transparent;
-    border: 2px solid #404040;
-    color: #d4d4d4;
-    width: 15px;
-    height: 15px;
-    cursor: pointer;
-    font-size: 10px;
-    font-weight: 700;
-    transition: all 0.3s;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.cad-popup-close:hover {
-    border-color: #d4d4d4;
-    background: rgba(212, 212, 212, 0.1);
-    transform: rotate(90deg);
-    box-shadow: 0 0 10px rgba(212, 212, 212, 0.3);
-}
-
 .cad-popup-header {
     display: flex;
     align-items: center;
@@ -2936,6 +2911,7 @@ input::placeholder {
         gap: 5px;
     }
 }
+
 
 
 
