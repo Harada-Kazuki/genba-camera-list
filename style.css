@@ -1970,8 +1970,8 @@ input::placeholder {
     background: transparent;
     border: 1px solid #404040;
     color: #d4d4d4;
-    width: 35px;
-    height: 35px;
+    width: 15px;
+    height: 15px;
     cursor: pointer;
     font-size: 18px;
     transition: all 0.3s;
@@ -2566,8 +2566,8 @@ input::placeholder {
     background: transparent;
     border: 2px solid #404040;
     color: #d4d4d4;
-    width: 40px;
-    height: 40px;
+    width: 15px;
+    height: 15px;
     cursor: pointer;
     font-size: 20px;
     font-weight: 700;
@@ -2936,5 +2936,6 @@ input::placeholder {
         gap: 5px;
     }
 }
+
 
 
