@@ -502,6 +502,7 @@ function initCADView() {
     let isDragging = false;
     let startX = 0;
     let startY = 0;
+    let maxZoom = 13;
     
     cadImage.onload = () => {
         placeCameraMarkers();
@@ -775,4 +776,5 @@ function initCADView() {
         }
     }
 })();
+
 
