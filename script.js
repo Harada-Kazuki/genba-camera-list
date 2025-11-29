@@ -247,7 +247,7 @@ function initMap() {
                     </div>
                     ` : ''}
                     ${canAddToMultiView ? `
-                    <button class="popup-select-btn ${isSelected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', event); event.target.classList.toggle('active'); event.target.textContent = event.target.classList.contains('active') ? '✓ SELECTED' : '+ SELECT';">
+                    <button class="popup-select-btn ${isSelected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', event); event.target.classList.toggle('active'); event.target.textContent = event.target.classList.contains('active') ? '✓ SELECTED' : '+ SELECT'; updateMarkerPopup('${site.id}');">
                         ${isSelected ? '✓ SELECTED' : '+ SELECT'}
                     </button>
                     ` : ''}
@@ -323,6 +323,31 @@ function renderSidebar() {
     }).join('');
     
     updateSidebarMultiviewButton();
+}
+
+function updateMarkerPopup(cameraId) {
+    const markerData = markers.find(m => m.site.id === cameraId);
+    if (markerData && markerData.marker.isPopupOpen()) {
+        updateMarkerPopupContent(cameraId, markerData.marker);
+    }
+}
+
+function updateMarkerPopupContent(cameraId, marker) {
+    const site = allSites.find(s => s.id === cameraId);
+    if (!site) return;
+    
+    const isSelected = selectedCameras.some(cam => cam.id === cameraId);
+    const selectBtn = marker.getPopup().getElement()?.querySelector('.popup-select-btn');
+    
+    if (selectBtn) {
+        if (isSelected) {
+            selectBtn.classList.add('active');
+            selectBtn.textContent = '✓ SELECTED';
+        } else {
+            selectBtn.classList.remove('active');
+            selectBtn.textContent = '+ SELECT';
+        }
+    }
 }
 
 function centerMapOnCamera(cameraId) {
@@ -769,6 +794,7 @@ function initCADView() {
         }
     }
 })();
+
 
 
 
