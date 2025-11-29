@@ -1885,7 +1885,7 @@ input::placeholder {
     background: #05dff7;
     border-color: #0a0a0a;
     box-shadow: 0 0 15px rgba(5, 223, 247, 0.8);
-    /* animation: legend-glow 2s infinite; ← もし削除したい場合はコメントアウト */
+     animation: legend-glow 2s infinite;
 }
 
 @keyframes legend-pulse {
@@ -2912,3 +2912,4 @@ input::placeholder {
         min-width: 260px;
     }
 }
+
