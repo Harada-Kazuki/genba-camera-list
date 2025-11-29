@@ -1330,8 +1330,8 @@ input::placeholder {
 
 .map-mode-switch {
     position: absolute;
-    top: 15px;
-    left: 50px;
+    bottom: 15px;
+    right: 50px;
     z-index: 1000;
     display: flex;
     gap: 5px;
@@ -2912,6 +2912,7 @@ input::placeholder {
         min-width: 260px;
     }
 }
+
 
 
 
