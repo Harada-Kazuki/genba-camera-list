@@ -259,9 +259,14 @@ function initMap() {
                 </div>
             `;
 
-            marker.bindPopup(popupContent, {
+           marker.bindPopup(popupContent, {
                 maxWidth: 350,
                 className: 'camera-popup'
+            });
+
+            // ポップアップを開く前に内容を更新
+            marker.on('popupopen', function() {
+                updateMarkerPopupContent(site.id, marker);
             });
 
             markers.push({ marker, site });
@@ -764,6 +769,7 @@ function initCADView() {
         }
     }
 })();
+
 
 
 
