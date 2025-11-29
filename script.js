@@ -244,9 +244,6 @@ function initMap() {
                     </div>
                     ${site.direction ? `
                     <div class="popup-info">
-                        <div class="popup-direction-item">
-                            <span class="popup-value">${site.direction.toUpperCase()}</span>
-                        </div>
                     </div>
                     ` : ''}
                     ${canAddToMultiView ? `
@@ -591,8 +588,6 @@ function initCADView() {
                 <div class="cad-popup-body">
                     ${site.direction ? `
                     <div class="cad-popup-info">
-                        <span class="cad-popup-label">DIRECTION:</span>
-                        <span class="cad-popup-value">${site.direction.toUpperCase()}</span>
                     </div>
                     ` : ''}
                 </div>
@@ -769,6 +764,7 @@ function initCADView() {
         }
     }
 })();
+
 
 
 
