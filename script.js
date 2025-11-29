@@ -467,7 +467,7 @@ function showSitesView() {
 function initCADView() {
     const cadContainer = document.getElementById('cadContainer');
     
-    const cadImagePath = 'cad-floorplan.png';
+    const cadImagePath = 'cad-plan.png';
     
     cadContainer.innerHTML = `
         <div class="cad-viewer">
@@ -492,7 +492,7 @@ function initCADView() {
                 </div>
             </div>
             <div class="cad-info">
-                <div class="cad-info-text">CAD FLOOR PLAN</div>
+                <div class="cad-info-text">新須崎橋現場平面図</div>
             </div>
         </div>
     `;
@@ -764,6 +764,7 @@ function initCADView() {
         }
     }
 })();
+
 
 
 
