@@ -217,7 +217,7 @@ function initMap() {
             const isActive = site.isActive || false;
             
             const markerHtml = `
-                <div class="custom-camera-marker ${isActive ? 'active-marker' : ''}">
+                <div class="custom-camera-marker ${isActive ? 'active-marker' : ''}" data-camera-id="${site.id}">
                     <img src="${iconFileName}" alt="camera" class="camera-icon-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                     <div class="camera-marker-default" style="display:none;">📹</div>
                     <div class="camera-label-marker">${site.name}</div>
@@ -272,6 +272,77 @@ function initMap() {
             markers.push({ marker, site });
         }
     });
+
+    // ラベルの重なりをチェックして位置を調整
+    setTimeout(() => {
+        adjustLabelPositions();
+    }, 500);
+    
+    // ズーム時にも再調整
+    map.on('zoomend moveend', function() {
+        adjustLabelPositions();
+    });
+}
+
+function adjustLabelPositions() {
+    const markerElements = document.querySelectorAll('.custom-camera-marker');
+    const labelRects = [];
+    
+    markerElements.forEach((markerEl, index) => {
+        const label = markerEl.querySelector('.camera-label-marker');
+        if (!label) return;
+        
+        // 一旦デフォルト位置（下）に設定
+        label.style.top = '100%';
+        label.style.bottom = 'auto';
+        label.style.marginTop = '5px';
+        label.style.marginBottom = '0';
+        
+        const labelRect = label.getBoundingClientRect();
+        const markerRect = markerEl.getBoundingClientRect();
+        
+        let hasOverlap = false;
+        
+        // 他のラベルやマーカーと重なっているかチェック
+        labelRects.forEach(otherRect => {
+            if (isOverlapping(labelRect, otherRect)) {
+                hasOverlap = true;
+            }
+        });
+        
+        // 他のマーカーアイコンと重なっているかチェック
+        markerElements.forEach((otherMarker, otherIndex) => {
+            if (index === otherIndex) return;
+            
+            const otherMarkerRect = otherMarker.getBoundingClientRect();
+            if (isOverlapping(labelRect, otherMarkerRect)) {
+                hasOverlap = true;
+            }
+        });
+        
+        // 重なっている場合は上に表示
+        if (hasOverlap) {
+            label.style.top = 'auto';
+            label.style.bottom = '100%';
+            label.style.marginTop = '0';
+            label.style.marginBottom = '5px';
+            
+            // 上に配置した場合の座標を再取得
+            const newLabelRect = label.getBoundingClientRect();
+            labelRects.push(newLabelRect);
+        } else {
+            labelRects.push(labelRect);
+        }
+    });
+}
+
+function isOverlapping(rect1, rect2) {
+    return !(
+        rect1.right < rect2.left ||
+        rect1.left > rect2.right ||
+        rect1.bottom < rect2.top ||
+        rect1.top > rect2.bottom
+    );
 }
 
 function renderSidebar() {
@@ -794,6 +865,7 @@ function initCADView() {
         }
     }
 })();
+
 
 
 
