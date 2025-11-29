@@ -1905,8 +1905,8 @@ input::placeholder {
 /* CAD Info */
 .cad-info {
     position: absolute;
-    top: 15px;
-    left: 15px;
+    bottom: 15px;
+    right: 15px;
     background: rgba(20, 20, 20, 0.95);
     border: 1px solid #404040;
     padding: 10px 15px;
@@ -2137,8 +2137,8 @@ input::placeholder {
     }
     
     .cad-info {
-        top: 10px;
-        left: 10px;
+        bottom: 10px;
+        right: 10px;
         padding: 8px 12px;
     }
     
@@ -2498,8 +2498,8 @@ input::placeholder {
 /* CAD Info 改善 */
 .cad-info {
     position: absolute;
-    top: 15px;
-    left: 15px;
+    bottom: 15px;
+    right: 15px;
     background: rgba(20, 20, 20, 0.98);
     border: 2px solid #404040;
     padding: 12px 20px;
@@ -2912,6 +2912,7 @@ input::placeholder {
         min-width: 260px;
     }
 }
+
 
 
 
