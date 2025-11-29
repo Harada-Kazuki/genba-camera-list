@@ -125,9 +125,12 @@ function renderSites(sites) {
         const isSelected = selectedCameras.some(cam => cam.id === site.id);
         
         return `
-        <div class="site-card ${isSelected ? 'selected' : ''}">
+        <div class="site-card ${isSelected ? 'selected' : ''} ${site.isActive ? 'active-card' : ''}">
             <div class="site-header">
-                <div class="site-name">${site.name}</div>
+                <div class="site-name-wrapper">
+                    <div class="site-name">${site.name}</div>
+                    ${site.isActive ? '<span class="active-badge">ACTIVE</span>' : ''}
+                </div>
                 ${canAddToMultiView ? `
                 <button class="select-btn ${isSelected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', event)">
                     ${isSelected ? '✓ SELECTED' : '+ SELECT'}
@@ -241,19 +244,6 @@ function initMap() {
                     </div>
                     <div class="popup-info">
                         ${site.id ? `
-                        <div class="popup-info-item">
-                            <span class="popup-label">ID:</span>
-                            <span class="popup-value">${site.id}</span>
-                            <button class="popup-copy" onclick="copyToClipboard('${site.id.replace(/'/g, "\\'")}'); event.stopPropagation();">COPY</button>
-                        </div>
-                        ` : ''}
-                        ${site.password ? `
-                        <div class="popup-info-item">
-                            <span class="popup-label">PASS:</span>
-                            <span class="popup-value">${site.password}</span>
-                            <button class="popup-copy" onclick="copyToClipboard('${site.password.replace(/'/g, "\\'")}'); event.stopPropagation();">COPY</button>
-                        </div>
-                        ` : ''}
                         ${site.direction ? `
                         <div class="popup-direction-item">
                             <span class="popup-label">DIRECTION:</span>
@@ -601,20 +591,6 @@ function initCADView() {
                     ${site.isActive ? '<span class="popup-active-badge">ACTIVE</span>' : ''}
                 </div>
                 <div class="cad-popup-body">
-                    ${site.id ? `
-                    <div class="cad-popup-info">
-                        <span class="cad-popup-label">ID:</span>
-                        <span class="cad-popup-value">${site.id}</span>
-                        <button class="cad-popup-copy" onclick="copyToClipboard('${site.id.replace(/'/g, "\\'")}'); event.stopPropagation();">COPY</button>
-                    </div>
-                    ` : ''}
-                    ${site.password ? `
-                    <div class="cad-popup-info">
-                        <span class="cad-popup-label">PASS:</span>
-                        <span class="cad-popup-value">${site.password}</span>
-                        <button class="cad-popup-copy" onclick="copyToClipboard('${site.password.replace(/'/g, "\\'")}'); event.stopPropagation();">COPY</button>
-                    </div>
-                    ` : ''}
                     ${site.direction ? `
                     <div class="cad-popup-info">
                         <span class="cad-popup-label">DIRECTION:</span>
@@ -795,3 +771,4 @@ function initCADView() {
         }
     }
 })();
+
