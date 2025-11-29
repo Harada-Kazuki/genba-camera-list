@@ -245,7 +245,6 @@ function initMap() {
                     ${site.direction ? `
                     <div class="popup-info">
                         <div class="popup-direction-item">
-                            <span class="popup-label">DIRECTION:</span>
                             <span class="popup-value">${site.direction.toUpperCase()}</span>
                         </div>
                     </div>
@@ -770,5 +769,6 @@ function initCADView() {
         }
     }
 })();
+
 
 
