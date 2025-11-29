@@ -1330,8 +1330,8 @@ input::placeholder {
 
 .map-mode-switch {
     position: absolute;
-    bottom: 15px;
-    right: 50px;
+    top: 15px;
+    left: 50px;
     z-index: 1000;
     display: flex;
     gap: 5px;
@@ -1905,8 +1905,8 @@ input::placeholder {
 /* CAD Info */
 .cad-info {
     position: absolute;
-    top: 15px;
-    left: 15px;
+    bottom: 15px;
+    right: 15px;
     background: rgba(20, 20, 20, 0.95);
     border: 1px solid #404040;
     padding: 10px 15px;
@@ -2912,6 +2912,7 @@ input::placeholder {
         min-width: 260px;
     }
 }
+
 
 
 
