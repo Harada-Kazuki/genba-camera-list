@@ -182,12 +182,21 @@ function initMap() {
         initialZoom = 15;
     }
 
-    map = L.map('mapContainer').setView([initialLat, initialLng], initialZoom);
-
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© OpenStreetMap contributors',
-        maxZoom: 19
-    }).addTo(map);
+    map = L.map('mapContainer', {
+            zoomSnap: 0.5,  // ズームをより細かく制御
+            zoomDelta: 0.5,  // ズームボタンでの変化量
+            wheelPxPerZoomLevel: 120,  // マウスホイールの感度調整
+            zoomAnimation: true,  // ズームアニメーションを有効化
+            zoomAnimationThreshold: 4  // アニメーション閾値
+        }).setView([initialLat, initialLng], initialZoom);
+    
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors',
+            maxZoom: 19,
+            updateWhenIdle: false,  // スムーズなタイル更新
+            updateWhenZooming: true,  // ズーム中もタイル更新
+            keepBuffer: 2  // タイルのバッファを増やす
+        }).addTo(map);
 
     markers = [];
     allSites.forEach(site => {
@@ -278,9 +287,13 @@ function initMap() {
         adjustLabelPositions();
     }, 500);
     
-    // ズーム時にも再調整
+// ズーム時にも再調整（デバウンス処理追加）
+    let adjustTimeout;
     map.on('zoomend moveend', function() {
-        adjustLabelPositions();
+        clearTimeout(adjustTimeout);
+        adjustTimeout = setTimeout(() => {
+            adjustLabelPositions();
+        }, 100);
     });
 }
 
@@ -865,6 +878,7 @@ function initCADView() {
         }
     }
 })();
+
 
 
 
