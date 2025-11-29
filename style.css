@@ -2697,7 +2697,6 @@ input::placeholder {
     background: #22c55e;
     color: #0a0a0a;
     font-weight: 900;
-    right: 30px
 }
 
 .cad-popup-btn {
@@ -2937,4 +2936,5 @@ input::placeholder {
         gap: 5px;
     }
 }
+
 
