@@ -182,6 +182,16 @@ function initMap() {
         initialZoom = 15;
     }
 
+        // マップコンテナが確実に表示されるまで待機
+    setTimeout(() => {
+        map = L.map('mapContainer', {
+            zoomSnap: 0.5,
+            zoomDelta: 0.5,
+            wheelPxPerZoomLevel: 120,
+            zoomAnimation: true,
+            zoomAnimationThreshold: 4
+        }).setView([initialLat, initialLng], initialZoom);
+
     map = L.map('mapContainer', {
             zoomSnap: 0.5,  // ズームをより細かく制御
             zoomDelta: 0.5,  // ズームボタンでの変化量
@@ -878,6 +888,7 @@ function initCADView() {
         }
     }
 })();
+
 
 
 
