@@ -182,22 +182,36 @@ function initMap() {
         initialZoom = 15;
     }
 
-    map = L.map('mapContainer', {
-            zoomSnap: 0.5,  // ズームをより細かく制御
-            zoomDelta: 0.5,  // ズームボタンでの変化量
-            wheelPxPerZoomLevel: 120,  // マウスホイールの感度調整
-            zoomAnimation: true,  // ズームアニメーションを有効化
-            zoomAnimationThreshold: 4  // アニメーション閾値
+    // マップコンテナが確実に表示されるまで待機
+    setTimeout(() => {
+        map = L.map('mapContainer', {
+            zoomSnap: 0.5,
+            zoomDelta: 0.5,
+            wheelPxPerZoomLevel: 120,
+            zoomAnimation: true,
+            zoomAnimationThreshold: 4
         }).setView([initialLat, initialLng], initialZoom);
-    
+        
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             attribution: '© OpenStreetMap contributors',
             maxZoom: 19,
-            updateWhenIdle: false,  // スムーズなタイル更新
-            updateWhenZooming: true,  // ズーム中もタイル更新
-            keepBuffer: 2  // タイルのバッファを増やす
+            updateWhenIdle: false,
+            updateWhenZooming: true,
+            keepBuffer: 2
         }).addTo(map);
 
+        // マップが完全に読み込まれた後にマーカーを配置
+        map.whenReady(() => {
+            placeCameraMarkers();
+            // サイズを再計算
+            setTimeout(() => {
+                map.invalidateSize();
+            }, 100);
+        });
+    }, 100);
+}
+
+function placeCameraMarkers() {
     markers = [];
     allSites.forEach(site => {
         if (site.lat && site.lng) {
@@ -287,7 +301,7 @@ function initMap() {
         adjustLabelPositions();
     }, 500);
     
-// ズーム時にも再調整（デバウンス処理追加）
+    // ズーム時にも再調整（デバウンス処理追加）
     let adjustTimeout;
     map.on('zoomend moveend', function() {
         clearTimeout(adjustTimeout);
@@ -623,14 +637,14 @@ function initCADView() {
     let startY = 0;
     
     cadImage.onload = () => {
-        placeCameraMarkers();
+        placeCadMarkers();
     };
     
     if (cadImage.complete) {
-        placeCameraMarkers();
+        placeCadMarkers();
     }
     
-    function placeCameraMarkers() {
+    function placeCadMarkers() {
         cadMarkersContainer.innerHTML = '';
         
         allSites.forEach(site => {
@@ -878,12 +892,3 @@ function initCADView() {
         }
     }
 })();
-
-
-
-
-
-
-
-
-
