@@ -191,14 +191,6 @@ function initMap() {
             zoomAnimation: true,
             zoomAnimationThreshold: 4
         }).setView([initialLat, initialLng], initialZoom);
-
-    map = L.map('mapContainer', {
-            zoomSnap: 0.5,  // ズームをより細かく制御
-            zoomDelta: 0.5,  // ズームボタンでの変化量
-            wheelPxPerZoomLevel: 120,  // マウスホイールの感度調整
-            zoomAnimation: true,  // ズームアニメーションを有効化
-            zoomAnimationThreshold: 4  // アニメーション閾値
-        }).setView([initialLat, initialLng], initialZoom);
     
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             attribution: '© OpenStreetMap contributors',
@@ -888,6 +880,7 @@ function initCADView() {
         }
     }
 })();
+
 
 
 
