@@ -607,7 +607,7 @@
         document.addEventListener('mouseup', () => {
             if (isDragging) {
                 isDragging = false;
-                cameraImage.style.cursor = 'grab';
+                cameraImage.style.cursor = (zoomLevel > 1 || zoomMode) ? 'grab' : 'default';
             }
         });
 
