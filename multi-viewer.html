@@ -372,6 +372,10 @@
         let intervals = [];
         let authToken = localStorage.getItem('authToken');
         
+        // 各カメラのエラーカウント
+        const errorCounts = {};
+        const MAX_ERRORS = 5; // 連続5回エラーでエラー表示
+        
         // グリッドクラスを設定
         if (cameraIds.length === 1) {
             gridContainer.className = 'grid-container grid-1';
@@ -414,12 +418,17 @@
                 <img class="camera-image" id="image-${index}" alt="${name}">
             `;
             gridContainer.appendChild(view);
+            
+            // エラーカウント初期化
+            errorCounts[index] = 0;
         });
         
         // FPS変更
         fpsSelect.addEventListener('change', (e) => {
             refreshRate = parseInt(e.target.value);
             stopAllStreams();
+            // エラーカウントリセット
+            Object.keys(errorCounts).forEach(key => errorCounts[key] = 0);
             startAllStreams();
         });
         
@@ -452,10 +461,19 @@
                     loadingEl.style.display = 'none';
                     errorEl.classList.remove('show');
                     imageEl.classList.add('show');
+                    
+                    // 成功したらエラーカウントリセット
+                    errorCounts[index] = 0;
+                    
                     URL.revokeObjectURL(imageUrl);
                 };
                 
                 imageEl.onerror = () => {
+                    errorCounts[index]++;
+                    if (errorCounts[index] >= MAX_ERRORS) {
+                        loadingEl.style.display = 'none';
+                        errorEl.classList.add('show');
+                    }
                     URL.revokeObjectURL(imageUrl);
                 };
                 
@@ -463,8 +481,13 @@
                 
             } catch (error) {
                 console.error(`Camera ${index} error:`, error);
-                loadingEl.style.display = 'none';
-                errorEl.classList.add('show');
+                errorCounts[index]++;
+                
+                // 連続エラーが閾値を超えたらエラー表示
+                if (errorCounts[index] >= MAX_ERRORS) {
+                    loadingEl.style.display = 'none';
+                    errorEl.classList.add('show');
+                }
             }
         }
         
