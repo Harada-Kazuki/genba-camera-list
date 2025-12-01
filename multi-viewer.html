@@ -417,6 +417,11 @@
                 </div>
                 <img class="camera-image" id="image-${index}" alt="${name}">
             `;
+
+            view.addEventListener('dblclick', () => {
+                window.location.href = `viewer.html?cameraId=${encodeURIComponent(id)}&name=${encodeURIComponent(name)}`;
+            });
+            
             gridContainer.appendChild(view);
             
             // エラーカウント初期化
