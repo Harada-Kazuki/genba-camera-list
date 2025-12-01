@@ -574,10 +574,16 @@
 
 function applyZoom() {
             cameraImage.style.transform = `scale(${zoomLevel}) translate(${panX}px, ${panY}px)`;
+            
             if (zoomLevel > 1) {
                 cameraImage.classList.add('zoomed');
             } else {
                 cameraImage.classList.remove('zoomed');
+            }
+
+            // カーソル設定
+            if (!isDragging) { // ドラッグ中でなければ
+                 cameraImage.style.cursor = (zoomLevel > 1 || zoomMode) ? 'grab' : 'grab'; // 常に 'grab' でOK (CSSの初期設定)
             }
         }
 
@@ -590,6 +596,9 @@ function applyZoom() {
 
         // ドラッグでパン
         cameraImage.addEventListener('mousedown', (e) => {
+            // 左クリック（ボタン0）でのみ実行
+            if (e.button !== 0) return; 
+
             if (zoomLevel > 1 || zoomMode) { // ズーム中またはズームモードでのみドラッグ開始
                 isDragging = true;
                 startX = e.clientX - panX;
@@ -613,8 +622,6 @@ function applyZoom() {
                 if (zoomLevel > 1 || zoomMode) {
                     cameraImage.style.cursor = 'grab';
                 }
-                // zoomLevel <= 1 かつ zoomMode = false の場合、
-                // カーソルはCSSの定義 (cursor: grab) に従います。
             }
         });
         // ホイールでズーム
