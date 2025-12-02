@@ -101,20 +101,25 @@ function checkRateLimit(ip, maxRequests = 100, windowMs = 60000) {
   return true;
 }
 
-// 古いレート制限データをクリーンアップ
-setInterval(() => {
+// レート制限データのクリーンアップ関数（必要に応じて呼ばれる）
+function cleanupRateLimits() {
   const now = Date.now();
   for (const [key, value] of rateLimits.entries()) {
     if (now > value.resetTime) {
       rateLimits.delete(key);
     }
   }
-}, 300000); // 5分ごと
+}
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const clientIP = request.headers.get('CF-Connecting-IP') || 'unknown';
+    
+    // レート制限データのクリーンアップ（リクエスト時に実行）
+    if (Math.random() < 0.01) { // 1%の確率で実行（軽量化）
+      cleanupRateLimits();
+    }
     
     // セキュリティヘッダーを追加
     const securityHeaders = {
