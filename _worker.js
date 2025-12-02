@@ -337,8 +337,8 @@ export default {
 
     // カメラ画像取得API
     if (url.pathname === '/api/camera/image' && request.method === 'GET') {
-      // レート制限: 画像取得は緩め（1分間に200回まで）
-      if (!checkRateLimit(`image:${clientIP}`, 200, 60000)) {
+      // レート制限: 画像取得（1分間に3000回まで = 9画面×5FPS×60秒の余裕を持たせた値）
+      if (!checkRateLimit(`image:${clientIP}`, 3000, 60000)) {
         return new Response(JSON.stringify({ 
           success: false,
           error: 'Too many requests'
