@@ -564,44 +564,30 @@ function updateMultiViewButton() {
     }
 }
 
+// script.jsの該当部分を以下に置き換えてください
+
 function openMultiView() {
-    // 通常カメラとSafieカメラを分離
-    const normalCameras = selectedCameras.filter(cam => !cam.isSafie);
-    const safieCameras = selectedCameras.filter(cam => cam.isSafie);
-    
-    // Safieカメラの処理
-    if (safieCameras.length > 0) {
-        if (safieCameras.length === 1) {
-            // Safieカメラ1台のみ: 個別URLを開く
-            const safieCamera = safieCameras[0];
-            const site = allSites.find(s => s.id === safieCamera.id);
-            if (site && site.url) {
-                window.open(site.url, '_blank');
-            }
-        } else {
-            // Safieカメラ複数: ダッシュボードURLを探す
-            const safieIds = safieCameras.map(cam => cam.id).sort().join('_');
-            const dashboardUrl = safieMultiviewUrls[safieIds];
-            
-            if (dashboardUrl) {
-                window.open(dashboardUrl, '_blank');
-            } else {
-                showToast(`Safieカメラ組み合わせ [${safieIds}] のダッシュボードURLが設定されていません`);
-            }
-        }
-    }
-    
-    // 通常カメラの処理
-    if (normalCameras.length > 0) {
-        const cameraIds = normalCameras.map(cam => cam.id).join(',');
-        const cameraNames = normalCameras.map(cam => cam.name).join(',');
-        window.location.href = `multi-viewer.html?ids=${encodeURIComponent(cameraIds)}&names=${encodeURIComponent(cameraNames)}`;
-    }
-    
-    // どちらも選択されていない場合
-    if (normalCameras.length === 0 && safieCameras.length === 0) {
+    if (selectedCameras.length === 0) {
         showToast('カメラが選択されていません');
+        return;
     }
+    
+    // すべてのカメラを一緒に処理
+    const cameraIds = selectedCameras.map(cam => cam.id).join(',');
+    const cameraNames = selectedCameras.map(cam => cam.name).join(',');
+    const cameraTypes = selectedCameras.map(cam => cam.isSafie ? 'safie' : 'normal').join(',');
+    
+    // SafieカメラのURLを収集
+    const safieUrls = selectedCameras.map(cam => {
+        if (cam.isSafie) {
+            const site = allSites.find(s => s.id === cam.id);
+            return site && site.url ? encodeURIComponent(site.url) : '';
+        }
+        return '';
+    }).join('|');
+    
+    const url = `multi-viewer.html?ids=${encodeURIComponent(cameraIds)}&names=${encodeURIComponent(cameraNames)}&types=${encodeURIComponent(cameraTypes)}&safieUrls=${safieUrls}`;
+    window.location.href = url;
 }
 
 function showLoginView() {
@@ -915,4 +901,5 @@ function initCADView() {
         }
     }
 })();
+
 
