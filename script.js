@@ -440,14 +440,11 @@ function createSingleMarker(site) {
         canAddToMultiView = true;
     }
 
-    const direction = (site.direction || 'default').toLowerCase();
-    const iconFileName = `camera-${direction}.png`;
     const isActive = site.isActive || false;
     
     const markerHtml = `
         <div class="custom-camera-marker ${isActive ? 'active-marker' : ''}" data-camera-id="${site.id}">
-            <img src="${iconFileName}" alt="camera" class="camera-icon-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-            <div class="camera-marker-default" style="display:none;">📹</div>
+            <div class="camera-marker-default">📹</div>
             <div class="camera-label-marker">${site.name}</div>
             ${isActive ? '<div class="active-indicator">ACTIVE</div>' : ''}
         </div>
@@ -470,10 +467,6 @@ function createSingleMarker(site) {
                 ${site.name}
                 ${site.isActive ? '<span class="popup-active-badge">ACTIVE</span>' : ''}
             </div>
-            ${site.direction ? `
-            <div class="popup-info">
-            </div>
-            ` : ''}
             ${canAddToMultiView ? `
             <button class="popup-select-btn ${isSelected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', ${isSafie}, event); event.target.classList.toggle('active'); event.target.textContent = event.target.classList.contains('active') ? '✓ SELECTED' : '+ SELECT'; updateMarkerPopup('${site.id}');">
                 ${isSelected ? '✓ SELECTED' : '+ SELECT'}
@@ -894,13 +887,9 @@ function initCADView() {
         marker.style.left = `${x}%`;
         marker.style.top = `${y}%`;
         
-        const direction = (site.direction || 'default').toLowerCase();
-        const iconFileName = `camera-${direction}.png`;
-        
         marker.innerHTML = `
             <div class="cad-marker-icon">
-                <img src="${iconFileName}" alt="camera" class="cad-camera-icon-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
-                <div class="cad-camera-icon-default" style="display:none;">📹</div>
+                <div class="cad-camera-icon-default">📹</div>
             </div>
             <div class="cad-marker-label">${site.name}</div>
             ${site.isActive ? '<div class="cad-active-badge">ACTIVE</div>' : ''}
@@ -929,12 +918,6 @@ function initCADView() {
                 <div class="cad-popup-header">
                     <h3>${site.name}</h3>
                     ${site.isActive ? '<span class="popup-active-badge">ACTIVE</span>' : ''}
-                </div>
-                <div class="cad-popup-body">
-                    ${site.direction ? `
-                    <div class="cad-popup-info">
-                    </div>
-                    ` : ''}
                 </div>
                 <div class="cad-popup-actions">
                     ${canAddToMultiView ? `
