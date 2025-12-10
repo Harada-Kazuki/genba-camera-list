@@ -215,13 +215,6 @@
             display: block;
         }
 
-        .camera-iframe {
-            width: 100%;
-            height: 100%;
-            border: none;
-            display: block;
-        }
-
         .loading {
             position: absolute;
             top: 50%;
@@ -370,8 +363,6 @@
         const urlParams = new URLSearchParams(window.location.search);
         const cameraIds = urlParams.get('ids')?.split(',') || [];
         const cameraNames = urlParams.get('names')?.split(',') || [];
-        const cameraTypes = urlParams.get('types')?.split(',') || []; // 'normal' or 'safie'
-        const safieUrls = urlParams.get('safieUrls')?.split('|') || []; // Safie URL (|区切り)
         
         const gridContainer = document.getElementById('gridContainer');
         const fpsSelect = document.getElementById('fpsSelect');
@@ -413,55 +404,28 @@
         // カメラビューを生成
         cameraIds.forEach((id, index) => {
             const name = cameraNames[index] || `Camera ${index + 1}`;
-            const type = cameraTypes[index] || 'normal';
-            const isSafie = type === 'safie';
-            
             const view = document.createElement('div');
             view.className = 'camera-view';
-            
-            if (isSafie) {
-                // Safieカメラ用: iframe表示
-                const safieUrl = decodeURIComponent(safieUrls[index] || '');
-                view.innerHTML = `
-                    <div class="camera-label">${name}</div>
-                    <iframe 
-                        class="camera-iframe" 
-                        id="iframe-${index}" 
-                        src="${safieUrl}" 
-                        frameborder="0" 
-                        allowfullscreen
-                        allow="autoplay; encrypted-media"
-                    ></iframe>
-                `;
-            } else {
-                // 通常カメラ用: 画像ストリーミング
-                view.innerHTML = `
-                    <div class="camera-label">${name}</div>
-                    <div class="loading" id="loading-${index}">
-                        <div class="loading-text">CONNECTING...</div>
-                        <div class="loading-bar"></div>
-                    </div>
-                    <div class="error-message" id="error-${index}">
-                        CONNECTION ERROR
-                    </div>
-                    <img class="camera-image" id="image-${index}" alt="${name}">
-                `;
-            }
+            view.innerHTML = `
+                <div class="camera-label">${name}</div>
+                <div class="loading" id="loading-${index}">
+                    <div class="loading-text">CONNECTING...</div>
+                    <div class="loading-bar"></div>
+                </div>
+                <div class="error-message" id="error-${index}">
+                    CONNECTION ERROR
+                </div>
+                <img class="camera-image" id="image-${index}" alt="${name}">
+            `;
 
             view.addEventListener('dblclick', () => {
-                if (isSafie) {
-                    window.open(safieUrls[index], '_blank');
-                } else {
-                    window.location.href = `viewer.html?cameraId=${encodeURIComponent(id)}&name=${encodeURIComponent(name)}`;
-                }
+                window.location.href = `viewer.html?cameraId=${encodeURIComponent(id)}&name=${encodeURIComponent(name)}`;
             });
             
             gridContainer.appendChild(view);
             
-            // エラーカウント初期化（通常カメラのみ）
-            if (!isSafie) {
-                errorCounts[index] = 0;
-            }
+            // エラーカウント初期化
+            errorCounts[index] = 0;
         });
         
         // FPS変更
@@ -533,10 +497,6 @@
         }
         
         function startStreaming(cameraId, index) {
-            // 通常カメラのみストリーミング開始
-            const type = cameraTypes[index] || 'normal';
-            if (type === 'safie') return; // Safieはiframeなのでスキップ
-            
             updateImage(cameraId, index);
             const interval = setInterval(() => updateImage(cameraId, index), refreshRate);
             intervals.push(interval);
