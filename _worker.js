@@ -1,4 +1,4 @@
-// 無料範囲内でのセキュリティ改善版 Worker
+// 無料範囲内でのセキュリティ改善版 Worker (Safie API削除)
 
 // シンプルなHMAC署名でトークンを保護
 async function generateToken(id, secret) {
@@ -277,6 +277,15 @@ export default {
           'nw': env.CAMERA_ICON_NW || ''
         };
         
+        // Safie マルチビューURLを収集
+        const safieMultiviewUrls = {};
+        for (const key in env) {
+          if (key.startsWith('SAFIE_MULTIVIEW_')) {
+            const cameraIds = key.replace('SAFIE_MULTIVIEW_', '');
+            safieMultiviewUrls[cameraIds] = env[key];
+          }
+        }
+        
         const sites = [];
         let index = 1;
 
@@ -311,7 +320,8 @@ export default {
         return new Response(JSON.stringify({ 
           success: true, 
           sites,
-          cameraDirectionImages
+          cameraDirectionImages,
+          safieMultiviewUrls
         }), {
           headers: {
             'Content-Type': 'application/json',
@@ -411,75 +421,10 @@ export default {
           }
           index++;
         }
-
-        // Safie カメラ判定：cameraId が Safie デバイスID の場合
-        if (cameraId.startsWith("S") || cameraId.startsWith("s")) {
-          const SAFIE_API_KEY = env.SAFIE_API_KEY;
-        
-          if (!SAFIE_API_KEY) {
-            return new Response(JSON.stringify({
-              error: "Safie API key not configured"
-            }), {
-              status: 500,
-              headers: {
-                "Content-Type": "application/json",
-                ...securityHeaders
-              }
-            });
-          }
-        
-          try {
-            // Safie snapshot API
-            const res = await fetch(
-              `https://openapi.safie.link/v2/devices/${cameraId}/snapshot`,
-              {
-                headers: {
-                  "X-Api-Key": SAFIE_API_KEY
-                },
-                signal: AbortSignal.timeout(4000)
-              }
-            );
-        
-            if (!res.ok) {
-              return new Response(JSON.stringify({
-                error: "Safie API error",
-                status: res.status
-              }), {
-                status: 502,
-                headers: {
-                  "Content-Type": "application/json",
-                  ...securityHeaders
-                }
-              });
-            }
-        
-            const blob = await res.blob();
-        
-            return new Response(blob, {
-              headers: {
-                "Content-Type": "image/jpeg",
-                "Cache-Control": "no-store",
-                ...securityHeaders
-              }
-            });
-          } catch (e) {
-            console.error("Safie fetch error:", e);
-            return new Response(JSON.stringify({
-              error: "Safie fetch failed"
-            }), {
-              status: 500,
-              headers: {
-                "Content-Type": "application/json",
-                ...securityHeaders
-              }
-            });
-          }
-        }
-
         
         if (!cameraUser || !cameraPassword || !cameraHost) {
           return new Response(JSON.stringify({
-            error: 'Camera not found'
+            error: 'Camera not found or is Safie camera (use external link)'
           }), { 
             status: 404,
             headers: { 
