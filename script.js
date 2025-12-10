@@ -116,7 +116,7 @@ function renderSites(sites) {
         } else if (isSafie && site.url) {
             viewerUrl = site.url;
             isExternalLink = true;
-            canAddToMultiView = true; // Safieカメラもマルチビュー選択可能に
+            canAddToMultiView = true;
         } else if (!isSafie) {
             viewerUrl = `viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}`;
             isExternalLink = false;
@@ -210,85 +210,41 @@ function initMap() {
 }
 
 function placeCameraMarkers() {
+    // 既存のマーカーをクリア
+    markers.forEach(m => map.removeLayer(m.marker));
     markers = [];
+    
+    // グループごとにカメラを分類
+    const cameraGroups = {};
     allSites.forEach(site => {
         if (site.lat && site.lng) {
-            const isSafie = site.isSafie;
-            
-            let viewerUrl;
-            let isExternalLink = false;
-            let canAddToMultiView = false;
-            
-            if (site.redirectUrl && site.redirectUrl.trim() !== '') {
-                viewerUrl = site.redirectUrl;
-                isExternalLink = true;
-            } else if (isSafie && site.url) {
-                viewerUrl = site.url;
-                isExternalLink = true;
-                canAddToMultiView = true;
-            } else if (!isSafie) {
-                viewerUrl = `viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}`;
-                isExternalLink = false;
-                canAddToMultiView = true;
+            const groupName = site.name.split('_')[0]; // _の前をグループ名に
+            if (!cameraGroups[groupName]) {
+                cameraGroups[groupName] = [];
             }
-
-            const direction = (site.direction || 'default').toLowerCase();
-            const iconFileName = `camera-${direction}.png`;
-            const isActive = site.isActive || false;
+            cameraGroups[groupName].push(site);
+        }
+    });
+    
+    // グループごとに処理
+    Object.entries(cameraGroups).forEach(([groupName, sites]) => {
+        if (sites.length === 1) {
+            // グループが1つだけなら通常のマーカー
+            createSingleMarker(sites[0]);
+        } else {
+            // 複数ある場合は中心座標を計算
+            const centerLat = sites.reduce((sum, s) => sum + s.lat, 0) / sites.length;
+            const centerLng = sites.reduce((sum, s) => sum + s.lng, 0) / sites.length;
             
-            const markerHtml = `
-                <div class="custom-camera-marker ${isActive ? 'active-marker' : ''}" data-camera-id="${site.id}">
-                    <img src="${iconFileName}" alt="camera" class="camera-icon-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-                    <div class="camera-marker-default" style="display:none;">📹</div>
-                    <div class="camera-label-marker">${site.name}</div>
-                    ${isActive ? '<div class="active-indicator">ACTIVE</div>' : ''}
-                </div>
-            `;
-
-            const marker = L.marker([site.lat, site.lng], {
-                icon: L.divIcon({
-                    className: 'custom-marker',
-                    html: markerHtml,
-                    iconSize: [80, 80],
-                    iconAnchor: [40, 60]
-                })
-            }).addTo(map);
-
-            const isSelected = selectedCameras.some(cam => cam.id === site.id);
-
-            const popupContent = `
-                <div class="popup-content">
-                    <div class="popup-title">
-                        ${site.name}
-                        ${site.isActive ? '<span class="popup-active-badge">ACTIVE</span>' : ''}
-                    </div>
-                    ${site.direction ? `
-                    <div class="popup-info">
-                    </div>
-                    ` : ''}
-                    ${canAddToMultiView ? `
-                    <button class="popup-select-btn ${isSelected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', ${isSafie}, event); event.target.classList.toggle('active'); event.target.textContent = event.target.classList.contains('active') ? '✓ SELECTED' : '+ SELECT'; updateMarkerPopup('${site.id}');">
-                        ${isSelected ? '✓ SELECTED' : '+ SELECT'}
-                    </button>
-                    ` : ''}
-                    ${viewerUrl ? `
-                    <a href="${viewerUrl}" class="popup-btn" ${isExternalLink ? 'target="_blank" rel="noopener noreferrer"' : ''}>
-                        OPEN CAMERA
-                    </a>
-                    ` : ''}
-                </div>
-            `;
-
-           marker.bindPopup(popupContent, {
-                maxWidth: 350,
-                className: 'camera-popup'
-            });
-
-            marker.on('popupopen', function() {
-                updateMarkerPopupContent(site.id, marker);
-            });
-
-            markers.push({ marker, site });
+            // ズームレベルに応じて表示を変える
+            const shouldCluster = map.getZoom() < 16;
+            
+            if (shouldCluster) {
+                createGroupMarker(groupName, sites, centerLat, centerLng);
+            } else {
+                // ズームインしたら個別マーカーを表示
+                sites.forEach(site => createSingleMarker(site));
+            }
         }
     });
 
@@ -300,9 +256,247 @@ function placeCameraMarkers() {
     map.on('zoomend moveend', function() {
         clearTimeout(adjustTimeout);
         adjustTimeout = setTimeout(() => {
+            placeCameraMarkers(); // ズーム時にマーカーを再配置
             adjustLabelPositions();
         }, 100);
     });
+}
+
+function createGroupMarker(groupName, sites, lat, lng) {
+    const activeCount = sites.filter(s => s.isActive).length;
+    const hasActive = activeCount > 0;
+    
+    const markerHtml = `
+        <div class="custom-group-marker ${hasActive ? 'has-active' : ''}" data-group="${groupName}">
+            <div class="group-marker-circle">
+                <span class="group-marker-count">${sites.length}</span>
+            </div>
+            <div class="group-marker-label">${groupName}</div>
+            ${hasActive ? `<div class="group-active-badge">${activeCount} ACTIVE</div>` : ''}
+        </div>
+    `;
+    
+    const marker = L.marker([lat, lng], {
+        icon: L.divIcon({
+            className: 'custom-marker',
+            html: markerHtml,
+            iconSize: [60, 60],
+            iconAnchor: [30, 50]
+        })
+    }).addTo(map);
+    
+    const popupContent = createGroupPopupContent(groupName, sites);
+    marker.bindPopup(popupContent, {
+        maxWidth: 450,
+        className: 'camera-popup group-popup',
+        maxHeight: 500
+    });
+    
+    marker.on('popupopen', function() {
+        updateGroupPopupContent(groupName, sites, marker);
+    });
+    
+    markers.push({ marker, site: { name: groupName, isGroup: true, sites } });
+}
+
+function createGroupPopupContent(groupName, sites) {
+    return `
+        <div class="popup-content group-popup-content">
+            <div class="popup-title">
+                ${groupName} グループ
+                <span class="popup-group-count">${sites.length} cameras</span>
+            </div>
+            <div class="group-camera-list" id="groupCameraList-${groupName}">
+                ${sites.map(site => {
+                    const isSafie = site.isSafie;
+                    let viewerUrl;
+                    let isExternalLink = false;
+                    let canAddToMultiView = false;
+                    
+                    if (site.redirectUrl && site.redirectUrl.trim() !== '') {
+                        viewerUrl = site.redirectUrl;
+                        isExternalLink = true;
+                    } else if (isSafie && site.url) {
+                        viewerUrl = site.url;
+                        isExternalLink = true;
+                        canAddToMultiView = true;
+                    } else if (!isSafie) {
+                        viewerUrl = `viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}`;
+                        isExternalLink = false;
+                        canAddToMultiView = true;
+                    }
+                    
+                    const isSelected = selectedCameras.some(cam => cam.id === site.id);
+                    
+                    return `
+                        <div class="group-camera-item ${site.isActive ? 'active-item' : ''}">
+                            <div class="group-camera-info">
+                                <div class="group-camera-name">${site.name}</div>
+                                ${site.isActive ? '<span class="popup-active-badge">ACTIVE</span>' : ''}
+                            </div>
+                            <div class="group-camera-actions">
+                                ${canAddToMultiView ? `
+                                <button class="group-select-btn ${isSelected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', ${isSafie}, event); updateGroupPopupButtons('${groupName}');">
+                                    ${isSelected ? '✓' : '+'}
+                                </button>
+                                ` : ''}
+                                ${viewerUrl ? `
+                                <a href="${viewerUrl}" class="group-open-btn" ${isExternalLink ? 'target="_blank" rel="noopener noreferrer"' : ''}>
+                                    OPEN
+                                </a>
+                                ` : ''}
+                            </div>
+                        </div>
+                    `;
+                }).join('')}
+            </div>
+            <div class="group-popup-footer">
+                <button class="popup-select-all-btn" onclick="selectAllGroupCameras('${groupName}', event)">
+                    SELECT ALL
+                </button>
+            </div>
+        </div>
+    `;
+}
+
+function updateGroupPopupContent(groupName, sites, marker) {
+    // ポップアップ内のボタン状態を更新
+    updateGroupPopupButtons(groupName);
+}
+
+function updateGroupPopupButtons(groupName) {
+    const listElement = document.getElementById(`groupCameraList-${groupName}`);
+    if (!listElement) return;
+    
+    listElement.querySelectorAll('.group-camera-item').forEach((item, index) => {
+        const selectBtn = item.querySelector('.group-select-btn');
+        if (!selectBtn) return;
+        
+        const cameraId = selectBtn.getAttribute('onclick').match(/'([^']+)'/)[1];
+        const isSelected = selectedCameras.some(cam => cam.id === cameraId);
+        
+        if (isSelected) {
+            selectBtn.classList.add('active');
+            selectBtn.textContent = '✓';
+        } else {
+            selectBtn.classList.remove('active');
+            selectBtn.textContent = '+';
+        }
+    });
+}
+
+function selectAllGroupCameras(groupName, event) {
+    event.preventDefault();
+    event.stopPropagation();
+    
+    const group = allSites.filter(site => {
+        const siteName = site.name.split('_')[0];
+        return siteName === groupName && site.lat && site.lng;
+    });
+    
+    group.forEach(site => {
+        const isSafie = site.isSafie;
+        const canAddToMultiView = !site.redirectUrl || (isSafie && site.url);
+        
+        if (canAddToMultiView && !selectedCameras.some(cam => cam.id === site.id)) {
+            if (selectedCameras.length < 9) {
+                selectedCameras.push({ 
+                    id: site.id, 
+                    name: site.name, 
+                    isSafie: isSafie 
+                });
+            }
+        }
+    });
+    
+    updateGroupPopupButtons(groupName);
+    renderSites(allSites.filter(site => 
+        site.name.toLowerCase().includes(document.getElementById('searchInput').value.toLowerCase())
+    ));
+    renderSidebar();
+    updateMultiViewButton();
+    updateSidebarMultiviewButton();
+    
+    showToast(`${groupName}グループのカメラを選択しました`);
+}
+
+function createSingleMarker(site) {
+    const isSafie = site.isSafie;
+    
+    let viewerUrl;
+    let isExternalLink = false;
+    let canAddToMultiView = false;
+    
+    if (site.redirectUrl && site.redirectUrl.trim() !== '') {
+        viewerUrl = site.redirectUrl;
+        isExternalLink = true;
+    } else if (isSafie && site.url) {
+        viewerUrl = site.url;
+        isExternalLink = true;
+        canAddToMultiView = true;
+    } else if (!isSafie) {
+        viewerUrl = `viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}`;
+        isExternalLink = false;
+        canAddToMultiView = true;
+    }
+
+    const direction = (site.direction || 'default').toLowerCase();
+    const iconFileName = `camera-${direction}.png`;
+    const isActive = site.isActive || false;
+    
+    const markerHtml = `
+        <div class="custom-camera-marker ${isActive ? 'active-marker' : ''}" data-camera-id="${site.id}">
+            <img src="${iconFileName}" alt="camera" class="camera-icon-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+            <div class="camera-marker-default" style="display:none;">📹</div>
+            <div class="camera-label-marker">${site.name}</div>
+            ${isActive ? '<div class="active-indicator">ACTIVE</div>' : ''}
+        </div>
+    `;
+
+    const marker = L.marker([site.lat, site.lng], {
+        icon: L.divIcon({
+            className: 'custom-marker',
+            html: markerHtml,
+            iconSize: [80, 80],
+            iconAnchor: [40, 60]
+        })
+    }).addTo(map);
+
+    const isSelected = selectedCameras.some(cam => cam.id === site.id);
+
+    const popupContent = `
+        <div class="popup-content">
+            <div class="popup-title">
+                ${site.name}
+                ${site.isActive ? '<span class="popup-active-badge">ACTIVE</span>' : ''}
+            </div>
+            ${site.direction ? `
+            <div class="popup-info">
+            </div>
+            ` : ''}
+            ${canAddToMultiView ? `
+            <button class="popup-select-btn ${isSelected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', ${isSafie}, event); event.target.classList.toggle('active'); event.target.textContent = event.target.classList.contains('active') ? '✓ SELECTED' : '+ SELECT'; updateMarkerPopup('${site.id}');">
+                ${isSelected ? '✓ SELECTED' : '+ SELECT'}
+            </button>
+            ` : ''}
+            ${viewerUrl ? `
+            <a href="${viewerUrl}" class="popup-btn" ${isExternalLink ? 'target="_blank" rel="noopener noreferrer"' : ''}>
+                OPEN CAMERA
+            </a>
+            ` : ''}
+        </div>
+    `;
+
+   marker.bindPopup(popupContent, {
+        maxWidth: 350,
+        className: 'camera-popup'
+    });
+
+    marker.on('popupopen', function() {
+        updateMarkerPopupContent(site.id, marker);
+    });
+
+    markers.push({ marker, site });
 }
 
 function adjustLabelPositions() {
