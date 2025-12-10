@@ -4,6 +4,7 @@ let map = null;
 let markers = [];
 let selectedCameras = [];
 let cameraDirectionImages = {};
+let safieMultiviewUrls = {};
 
 function saveToken(token) {
     localStorage.setItem('authToken', token);
@@ -79,6 +80,7 @@ async function loadSites() {
         if (data.success) {
             allSites = data.sites;
             cameraDirectionImages = data.cameraDirectionImages || {};
+            safieMultiviewUrls = data.safieMultiviewUrls || {};
             renderSites(allSites);
             initMap();
             return true;
@@ -102,9 +104,7 @@ function renderSites(sites) {
 
     noResults.style.display = 'none';
     container.innerHTML = sites.map(site => {
-        const isSafie = site.isSafie || 
-                       (site.wsUrl && site.wsUrl.trim() !== '') || 
-                       (site.url && site.url.includes('safie.link'));
+        const isSafie = site.isSafie;
         
         let viewerUrl;
         let isExternalLink = false;
@@ -116,7 +116,8 @@ function renderSites(sites) {
         } else if (isSafie && site.url) {
             viewerUrl = site.url;
             isExternalLink = true;
-        } else {
+            canAddToMultiView = true; // Safieカメラもマルチビュー選択可能に
+        } else if (!isSafie) {
             viewerUrl = `viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}`;
             isExternalLink = false;
             canAddToMultiView = true;
@@ -132,7 +133,7 @@ function renderSites(sites) {
                     ${site.isActive ? '<span class="active-badge">ACTIVE</span>' : ''}
                 </div>
                 ${canAddToMultiView ? `
-                <button class="select-btn ${isSelected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', event)">
+                <button class="select-btn ${isSelected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', ${isSafie}, event)">
                     ${isSelected ? '✓ SELECTED' : '+ SELECT'}
                 </button>
                 ` : ''}
@@ -154,7 +155,7 @@ function renderSites(sites) {
                     </div>
                     ` : ''}
                 </div>
-                ${(site.redirectUrl || site.url || !isSafie) ? `
+                ${viewerUrl ? `
                 <a href="${viewerUrl}" class="open-link" ${isExternalLink ? 'target="_blank" rel="noopener noreferrer"' : ''}>
                     OPEN CAMERA
                 </a>
@@ -182,7 +183,6 @@ function initMap() {
         initialZoom = 15;
     }
 
-    // マップコンテナが確実に表示されるまで待機
     setTimeout(() => {
         map = L.map('mapContainer', {
             zoomSnap: 0.5,
@@ -200,10 +200,8 @@ function initMap() {
             keepBuffer: 2
         }).addTo(map);
 
-        // マップが完全に読み込まれた後にマーカーを配置
         map.whenReady(() => {
             placeCameraMarkers();
-            // サイズを再計算
             setTimeout(() => {
                 map.invalidateSize();
             }, 100);
@@ -215,9 +213,7 @@ function placeCameraMarkers() {
     markers = [];
     allSites.forEach(site => {
         if (site.lat && site.lng) {
-            const isSafie = site.isSafie || 
-                           (site.wsUrl && site.wsUrl.trim() !== '') || 
-                           (site.url && site.url.includes('safie.link'));
+            const isSafie = site.isSafie;
             
             let viewerUrl;
             let isExternalLink = false;
@@ -229,7 +225,8 @@ function placeCameraMarkers() {
             } else if (isSafie && site.url) {
                 viewerUrl = site.url;
                 isExternalLink = true;
-            } else {
+                canAddToMultiView = true;
+            } else if (!isSafie) {
                 viewerUrl = `viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}`;
                 isExternalLink = false;
                 canAddToMultiView = true;
@@ -270,11 +267,11 @@ function placeCameraMarkers() {
                     </div>
                     ` : ''}
                     ${canAddToMultiView ? `
-                    <button class="popup-select-btn ${isSelected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', event); event.target.classList.toggle('active'); event.target.textContent = event.target.classList.contains('active') ? '✓ SELECTED' : '+ SELECT'; updateMarkerPopup('${site.id}');">
+                    <button class="popup-select-btn ${isSelected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', ${isSafie}, event); event.target.classList.toggle('active'); event.target.textContent = event.target.classList.contains('active') ? '✓ SELECTED' : '+ SELECT'; updateMarkerPopup('${site.id}');">
                         ${isSelected ? '✓ SELECTED' : '+ SELECT'}
                     </button>
                     ` : ''}
-                    ${(site.redirectUrl || site.url || !isSafie) ? `
+                    ${viewerUrl ? `
                     <a href="${viewerUrl}" class="popup-btn" ${isExternalLink ? 'target="_blank" rel="noopener noreferrer"' : ''}>
                         OPEN CAMERA
                     </a>
@@ -287,7 +284,6 @@ function placeCameraMarkers() {
                 className: 'camera-popup'
             });
 
-            // ポップアップを開く前に内容を更新
             marker.on('popupopen', function() {
                 updateMarkerPopupContent(site.id, marker);
             });
@@ -296,12 +292,10 @@ function placeCameraMarkers() {
         }
     });
 
-    // ラベルの重なりをチェックして位置を調整
     setTimeout(() => {
         adjustLabelPositions();
     }, 500);
     
-    // ズーム時にも再調整（デバウンス処理追加）
     let adjustTimeout;
     map.on('zoomend moveend', function() {
         clearTimeout(adjustTimeout);
@@ -319,7 +313,6 @@ function adjustLabelPositions() {
         const label = markerEl.querySelector('.camera-label-marker');
         if (!label) return;
         
-        // 一旦デフォルト位置（下）に設定
         label.style.top = '100%';
         label.style.bottom = 'auto';
         label.style.marginTop = '5px';
@@ -330,14 +323,12 @@ function adjustLabelPositions() {
         
         let hasOverlap = false;
         
-        // 他のラベルやマーカーと重なっているかチェック
         labelRects.forEach(otherRect => {
             if (isOverlapping(labelRect, otherRect)) {
                 hasOverlap = true;
             }
         });
         
-        // 他のマーカーアイコンと重なっているかチェック
         markerElements.forEach((otherMarker, otherIndex) => {
             if (index === otherIndex) return;
             
@@ -347,14 +338,12 @@ function adjustLabelPositions() {
             }
         });
         
-        // 重なっている場合は上に表示
         if (hasOverlap) {
             label.style.top = 'auto';
             label.style.bottom = '100%';
             label.style.marginTop = '0';
             label.style.marginBottom = '5px';
             
-            // 上に配置した場合の座標を再取得
             const newLabelRect = label.getBoundingClientRect();
             labelRects.push(newLabelRect);
         } else {
@@ -382,9 +371,7 @@ function renderSidebar() {
     );
     
     sidebarList.innerHTML = filtered.map(site => {
-        const isSafie = site.isSafie || 
-                       (site.wsUrl && site.wsUrl.trim() !== '') || 
-                       (site.url && site.url.includes('safie.link'));
+        const isSafie = site.isSafie;
         
         let viewerUrl;
         let isExternalLink = false;
@@ -396,7 +383,8 @@ function renderSidebar() {
         } else if (isSafie && site.url) {
             viewerUrl = site.url;
             isExternalLink = true;
-        } else {
+            canAddToMultiView = true;
+        } else if (!isSafie) {
             viewerUrl = `viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}`;
             isExternalLink = false;
             canAddToMultiView = true;
@@ -412,7 +400,7 @@ function renderSidebar() {
                 ${isActive ? '<span class="active-badge">ACTIVE</span>' : ''}
             </div>
             ${canAddToMultiView ? `
-            <button class="sidebar-select-btn ${isSelected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', event)">
+            <button class="sidebar-select-btn ${isSelected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', ${isSafie}, event)">
                 ${isSelected ? '✓' : '+'}
             </button>
             ` : ''}
@@ -538,7 +526,7 @@ document.querySelectorAll('.tab').forEach(tab => {
     });
 });
 
-function toggleCameraSelection(cameraId, cameraName, event) {
+function toggleCameraSelection(cameraId, cameraName, isSafie, event) {
     event.preventDefault();
     event.stopPropagation();
     
@@ -551,7 +539,7 @@ function toggleCameraSelection(cameraId, cameraName, event) {
             showToast('最大9つまで選択できます');
             return;
         }
-        selectedCameras.push({ id: cameraId, name: cameraName });
+        selectedCameras.push({ id: cameraId, name: cameraName, isSafie: isSafie });
     }
     
     renderSites(allSites.filter(site => 
@@ -577,9 +565,43 @@ function updateMultiViewButton() {
 }
 
 function openMultiView() {
-    const cameraIds = selectedCameras.map(cam => cam.id).join(',');
-    const cameraNames = selectedCameras.map(cam => cam.name).join(',');
-    window.location.href = `multi-viewer.html?ids=${encodeURIComponent(cameraIds)}&names=${encodeURIComponent(cameraNames)}`;
+    // 通常カメラとSafieカメラを分離
+    const normalCameras = selectedCameras.filter(cam => !cam.isSafie);
+    const safieCameras = selectedCameras.filter(cam => cam.isSafie);
+    
+    // Safieカメラの処理
+    if (safieCameras.length > 0) {
+        if (safieCameras.length === 1) {
+            // Safieカメラ1台のみ: 個別URLを開く
+            const safieCamera = safieCameras[0];
+            const site = allSites.find(s => s.id === safieCamera.id);
+            if (site && site.url) {
+                window.open(site.url, '_blank');
+            }
+        } else {
+            // Safieカメラ複数: ダッシュボードURLを探す
+            const safieIds = safieCameras.map(cam => cam.id).sort().join('_');
+            const dashboardUrl = safieMultiviewUrls[safieIds];
+            
+            if (dashboardUrl) {
+                window.open(dashboardUrl, '_blank');
+            } else {
+                showToast(`Safieカメラ組み合わせ [${safieIds}] のダッシュボードURLが設定されていません`);
+            }
+        }
+    }
+    
+    // 通常カメラの処理
+    if (normalCameras.length > 0) {
+        const cameraIds = normalCameras.map(cam => cam.id).join(',');
+        const cameraNames = normalCameras.map(cam => cam.name).join(',');
+        window.location.href = `multi-viewer.html?ids=${encodeURIComponent(cameraIds)}&names=${encodeURIComponent(cameraNames)}`;
+    }
+    
+    // どちらも選択されていない場合
+    if (normalCameras.length === 0 && safieCameras.length === 0) {
+        showToast('カメラが選択されていません');
+    }
 }
 
 function showLoginView() {
@@ -666,7 +688,8 @@ function initCADView() {
         } else if (isSafie && site.url) {
             viewerUrl = site.url;
             isExternalLink = true;
-        } else {
+            canAddToMultiView = true;
+        } else if (!isSafie) {
             viewerUrl = `viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}`;
             isExternalLink = false;
             canAddToMultiView = true;
@@ -721,7 +744,7 @@ function initCADView() {
                 </div>
                 <div class="cad-popup-actions">
                     ${canAddToMultiView ? `
-                    <button class="cad-popup-select ${isSelected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', event); this.classList.toggle('active'); this.textContent = this.classList.contains('active') ? '✓ SELECTED' : '+ SELECT';">
+                    <button class="cad-popup-select ${isSelected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', ${site.isSafie}, event); this.classList.toggle('active'); this.textContent = this.classList.contains('active') ? '✓ SELECTED' : '+ SELECT';">
                         ${isSelected ? '✓ SELECTED' : '+ SELECT'}
                     </button>
                     ` : ''}
