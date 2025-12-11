@@ -237,7 +237,7 @@ function addTypingIndicator() {
     typing.className = 'chat-message';
     typing.id = 'typingIndicator';
     typing.innerHTML = `
-        <div class="chat-avatar assistant-avatar">🤖</div>
+        <div class="chat-avatar assistant-avatar">👾</div>
         <div class="chat-content">
             <div class="typing-indicator">
                 <div class="typing-dot"></div>
