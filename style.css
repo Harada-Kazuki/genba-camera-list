@@ -3537,3 +3537,12 @@ input::placeholder {
         padding: 6px 10px;
     }
 }
+/* ヘルプボタン強制修正 */
+.help-button {
+    pointer-events: auto !important;
+}
+
+.help-button::before,
+.help-button::after {
+    pointer-events: none !important;
+}
