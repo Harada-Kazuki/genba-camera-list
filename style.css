@@ -1266,18 +1266,6 @@ input::placeholder {
     position: relative;
 }
 
-.camera-icon-img {
-    width: 40px;
-    height: 40px;
-    object-fit: contain;
-    filter: drop-shadow(0 0 10px rgba(212, 212, 212, 0.5));
-    transition: all 0.3s;
-}
-
-.custom-camera-marker:hover .camera-icon-img {
-    transform: scale(1.2);
-    filter: drop-shadow(0 0 15px rgba(212, 212, 212, 0.8));
-}
 
 .camera-marker-default {
     width: 40px;
@@ -1557,10 +1545,6 @@ input::placeholder {
     position: relative;
 }
 
-.custom-camera-marker.active-marker .camera-icon-img {
-    filter: drop-shadow(0 0 15px rgba(212, 212, 212, 0.2));
-}
-
 .custom-camera-marker.active-marker .camera-marker-default {
     box-shadow: 0 0 25px rgba(212, 212, 212, 0.2);
     animation: marker-glow 2s infinite;
@@ -1610,11 +1594,6 @@ input::placeholder {
 }
 
 /* アクティブマーカーのアイコングロー効果 */
-.custom-camera-marker.active-marker .camera-icon-img {
-    filter: drop-shadow(0 0 15px rgba(5, 223, 247, 1));
-    animation: icon-glow 2s infinite;
-}
-
 .custom-camera-marker.active-marker .camera-marker-default {
     box-shadow: 0 0 20px rgba(5, 223, 247, 0.8);
     animation: icon-glow 2s infinite;
@@ -2920,8 +2899,283 @@ input::placeholder {
     }
 }
 
+/* Group Marker Styles */
+.custom-group-marker {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+    cursor: pointer;
+}
 
+.group-marker-circle {
+    width: 50px;
+    height: 50px;
+    background: rgba(20, 20, 20, 0.95);
+    border: 3px solid #d4d4d4;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 20px rgba(212, 212, 212, 0.6);
+    transition: all 0.3s;
+}
 
+.custom-group-marker:hover .group-marker-circle {
+    transform: scale(1.15);
+    box-shadow: 0 0 30px rgba(212, 212, 212, 0.9);
+}
 
+.group-marker-count {
+    font-size: 18px;
+    font-weight: 900;
+    color: #d4d4d4;
+    letter-spacing: 1px;
+}
 
+.custom-group-marker.has-active .group-marker-circle {
+    border-color: #05dff7;
+    box-shadow: 0 0 25px rgba(5, 223, 247, 0.8);
+    animation: group-pulse 2s infinite;
+}
 
+@keyframes group-pulse {
+    0%, 100% { 
+        box-shadow: 0 0 20px rgba(5, 223, 247, 0.7);
+        transform: scale(1);
+    }
+    50% { 
+        box-shadow: 0 0 35px rgba(5, 223, 247, 1);
+        transform: scale(1.05);
+    }
+}
+
+.custom-group-marker.has-active .group-marker-count {
+    color: #05dff7;
+}
+
+.group-marker-label {
+    background: rgba(20, 20, 20, 0.95);
+    border: 1px solid #d4d4d4;
+    color: #d4d4d4;
+    padding: 5px 12px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+    text-align: center;
+    pointer-events: none;
+}
+
+.custom-group-marker.has-active .group-marker-label {
+    border-color: #05dff7;
+    color: #05dff7;
+}
+
+.group-active-badge {
+    position: absolute;
+    top: -5px;
+    right: -15px;
+    background: #05dff7;
+    color: #0a0a0a;
+    font-size: 8px;
+    font-weight: 700;
+    padding: 3px 6px;
+    border-radius: 2px;
+    letter-spacing: 0.5px;
+    box-shadow: 0 0 10px rgba(5, 223, 247, 0.8);
+    animation: badge-pulse 2s infinite;
+    white-space: nowrap;
+}
+
+/* Group Popup Styles */
+.group-popup-content {
+    max-height: 450px;
+    overflow-y: auto;
+}
+
+.popup-group-count {
+    font-size: 11px;
+    color: #808080;
+    font-weight: 500;
+    letter-spacing: 1px;
+    margin-left: 10px;
+}
+
+.group-camera-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 20px 0;
+    max-height: 300px;
+    overflow-y: auto;
+    padding-right: 5px;
+}
+
+.group-camera-list::-webkit-scrollbar {
+    width: 6px;
+}
+
+.group-camera-list::-webkit-scrollbar-track {
+    background: rgba(0, 0, 0, 0.3);
+}
+
+.group-camera-list::-webkit-scrollbar-thumb {
+    background: #404040;
+    border-radius: 3px;
+}
+
+.group-camera-list::-webkit-scrollbar-thumb:hover {
+    background: #d4d4d4;
+}
+
+.group-camera-item {
+    background: rgba(0, 0, 0, 0.4);
+    border: 1px solid #2a2a2a;
+    padding: 12px 15px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    transition: all 0.3s;
+}
+
+.group-camera-item:hover {
+    border-color: #404040;
+    background: rgba(0, 0, 0, 0.6);
+}
+
+.group-camera-item.active-item {
+    border-left: 3px solid #05dff7;
+    box-shadow: 0 0 15px rgba(5, 223, 247, 0.2);
+}
+
+.group-camera-info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.group-camera-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: #d4d4d4;
+    letter-spacing: 1px;
+}
+
+.group-camera-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.group-select-btn {
+    width: 32px;
+    height: 32px;
+    background: transparent;
+    border: 1px solid #22c55e;
+    color: #22c55e;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.3s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.group-select-btn:hover {
+    background: rgba(34, 197, 94, 0.1);
+    box-shadow: 0 0 10px rgba(34, 197, 94, 0.3);
+}
+
+.group-select-btn.active {
+    background: #22c55e;
+    color: #0a0a0a;
+}
+
+.group-open-btn {
+    padding: 8px 16px;
+    background: #d4d4d4;
+    color: #0a0a0a;
+    border: none;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.3s;
+    font-family: 'Orbitron', monospace;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    text-decoration: none;
+    display: inline-block;
+    white-space: nowrap;
+}
+
+.group-open-btn:hover {
+    box-shadow: 0 0 15px rgba(212, 212, 212, 0.5);
+    transform: translateY(-1px);
+}
+
+.group-popup-footer {
+    margin-top: 15px;
+    padding-top: 15px;
+    border-top: 1px solid #404040;
+}
+
+.popup-select-all-btn {
+    width: 100%;
+    padding: 12px;
+    background: transparent;
+    color: #22c55e;
+    border: 2px solid #22c55e;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.3s;
+    font-family: 'Orbitron', monospace;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+}
+
+.popup-select-all-btn:hover {
+    background: rgba(34, 197, 94, 0.1);
+    box-shadow: 0 0 15px rgba(34, 197, 94, 0.4);
+}
+
+/* Mobile Responsive for Group Markers */
+@media (max-width: 768px) {
+    .group-marker-circle {
+        width: 45px;
+        height: 45px;
+    }
+    
+    .group-marker-count {
+        font-size: 16px;
+    }
+    
+    .group-marker-label {
+        font-size: 9px;
+        padding: 4px 10px;
+    }
+    
+    .group-camera-item {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+    
+    .group-camera-actions {
+        width: 100%;
+        justify-content: flex-end;
+    }
+    
+    .group-open-btn {
+        flex: 1;
+        text-align: center;
+    }
+}
