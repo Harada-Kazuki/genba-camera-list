@@ -3275,7 +3275,7 @@ input::placeholder {
 }
 
 .help-title::before {
-    content: '🤖 ';
+    content: '👾 ';
 }
 
 .help-close {
@@ -3532,4 +3532,5 @@ input::placeholder {
 .help-button::after {
     pointer-events: none !important;
 }
+
 
