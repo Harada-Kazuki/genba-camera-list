@@ -273,7 +273,7 @@ function addAssistantMessage(text, actions) {
     }
     
     message.innerHTML = `
-        <div class="chat-avatar assistant-avatar">🤖</div>
+        <div class="chat-avatar assistant-avatar">👾</div>
         <div class="chat-content">
             <div class="chat-bubble assistant-bubble">${formattedText}</div>
             ${actionsHtml}
