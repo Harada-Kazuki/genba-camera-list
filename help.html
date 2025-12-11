@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HELP ASSISTANT</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&display=swap');
+
+        .help-button {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 60px;
+            height: 60px;
+            background: rgba(34, 197, 94, 0.95);
+            border: 2px solid #22c55e;
+            border-radius: 50%;
+            color: #0a0a0a;
+            font-size: 28px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-family: 'Orbitron', monospace;
+            z-index: 9999;
+            box-shadow: 0 4px 20px rgba(34, 197, 94, 0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .help-button:hover {
+            transform: scale(1.1) rotate(15deg);
+            box-shadow: 0 6px 30px rgba(34, 197, 94, 0.6);
+        }
+
+        .help-button::before {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 2px solid #22c55e;
+            animation: pulse-ring 2s infinite;
+        }
+
+        @keyframes pulse-ring {
+            0% {
+                transform: scale(1);
+                opacity: 1;
+            }
+            100% {
+                transform: scale(1.5);
+                opacity: 0;
+            }
+        }
+
+        .help-panel {
+            position: fixed;
+            bottom: 100px;
+            right: 30px;
+            width: 420px;
+            max-width: calc(100vw - 60px);
+            height: 600px;
+            max-height: calc(100vh - 150px);
+            background: rgba(20, 20, 20, 0.98);
+            border: 2px solid #22c55e;
+            box-shadow: 0 0 40px rgba(34, 197, 94, 0.3);
+            display: none;
+            flex-direction: column;
+            z-index: 9998;
+            font-family: 'Orbitron', monospace;
+            backdrop-filter: blur(10px);
+        }
+
+        .help-panel.show {
+            display: flex;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateY(20px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .help-header {
+            background: rgba(34, 197, 94, 0.1);
+            border-bottom: 2px solid #22c55e;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .help-title {
+            color: #22c55e;
+            font-size: 16px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .help-title::before {
+            content: '🤖 ';
+        }
+
+        .help-close {
+            background: transparent;
+            border: 1px solid #404040;
+            color: #d4d4d4;
+            width: 30px;
+            height: 30px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 18px;
+        }
+
+        .help-close:hover {
+            border-color: #22c55e;
+            color: #22c55e;
+        }
+
+        .help-chat {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .help-chat::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .help-chat::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.3);
+        }
+
+        .help-chat::-webkit-scrollbar-thumb {
+            background: #404040;
+            border-radius: 4px;
+        }
+
+        .help-chat::-webkit-scrollbar-thumb:hover {
+            background: #22c55e;
+        }
+
+        .chat-message {
+            display: flex;
+            gap: 12px;
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .chat-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            flex-shrink: 0;
+        }
+
+        .assistant-avatar {
+            background: rgba(34, 197, 94, 0.2);
+            border: 2px solid #22c55e;
+        }
+
+        .user-avatar {
+            background: rgba(59, 130, 246, 0.2);
+            border: 2px solid #3b82f6;
+        }
+
+        .chat-content {
+            flex: 1;
+        }
+
+        .chat-bubble {
+            padding: 12px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            line-height: 1.6;
+            letter-spacing: 0.5px;
+        }
+
+        .assistant-bubble {
+            background: rgba(34, 197, 94, 0.1);
+            border: 1px solid rgba(34, 197, 94, 0.3);
+            color: #d4d4d4;
+        }
+
+        .user-bubble {
+            background: rgba(59, 130, 246, 0.1);
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            color: #d4d4d4;
+        }
+
+        .quick-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .quick-btn {
+            background: rgba(34, 197, 94, 0.1);
+            border: 1px solid #22c55e;
+            color: #22c55e;
+            padding: 8px 12px;
+            font-size: 11px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-family: 'Orbitron', monospace;
+            letter-spacing: 1px;
+            border-radius: 4px;
+        }
+
+        .quick-btn:hover {
+            background: rgba(34, 197, 94, 0.2);
+            box-shadow: 0 0 10px rgba(34, 197, 94, 0.3);
+        }
+
+        .help-input-area {
+            border-top: 2px solid #22c55e;
+            padding: 15px 20px;
+            background: rgba(0, 0, 0, 0.5);
+        }
+
+        .help-input-container {
+            display: flex;
+            gap: 10px;
+        }
+
+        .help-input {
+            flex: 1;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid #404040;
+            color: #d4d4d4;
+            padding: 12px 15px;
+            font-size: 13px;
+            font-family: 'Orbitron', monospace;
+            transition: all 0.3s;
+            border-radius: 4px;
+        }
+
+        .help-input:focus {
+            outline: none;
+            border-color: #22c55e;
+            box-shadow: 0 0 10px rgba(34, 197, 94, 0.2);
+        }
+
+        .help-input::placeholder {
+            color: #404040;
+        }
+
+        .help-send {
+            background: #22c55e;
+            color: #0a0a0a;
+            border: none;
+            padding: 12px 20px;
+            font-size: 18px;
+            cursor: pointer;
+            transition: all 0.3s;
+            border-radius: 4px;
+        }
+
+        .help-send:hover {
+            box-shadow: 0 0 20px rgba(34, 197, 94, 0.5);
+            transform: translateY(-2px);
+        }
+
+        .help-send:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .typing-indicator {
+            display: flex;
+            gap: 4px;
+            padding: 12px 16px;
+        }
+
+        .typing-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #22c55e;
+            animation: typing 1.4s infinite;
+        }
+
+        .typing-dot:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .typing-dot:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+
+        @keyframes typing {
+            0%, 60%, 100% {
+                transform: translateY(0);
+                opacity: 0.7;
+            }
+            30% {
+                transform: translateY(-10px);
+                opacity: 1;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .help-button {
+                width: 55px;
+                height: 55px;
+                font-size: 24px;
+                bottom: 20px;
+                right: 20px;
+            }
+
+            .help-panel {
+                bottom: 85px;
+                right: 20px;
+                width: calc(100vw - 40px);
+                height: calc(100vh - 150px);
+            }
+
+            .help-title {
+                font-size: 14px;
+            }
+
+            .chat-bubble {
+                font-size: 12px;
+            }
+
+            .quick-btn {
+                font-size: 10px;
+                padding: 6px 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <button class="help-button" id="helpButton">?</button>
+
+    <div class="help-panel" id="helpPanel">
+        <div class="help-header">
+            <div class="help-title">AI HELP</div>
+            <button class="help-close" id="helpClose">✕</button>
+        </div>
+        <div class="help-chat" id="helpChat">
+            <div class="chat-message">
+                <div class="chat-avatar assistant-avatar">🤖</div>
+                <div class="chat-content">
+                    <div class="chat-bubble assistant-bubble">
+                        こんにちは！カメラシステムのAIアシスタントです。
+                        <br><br>
+                        このシステムの使い方をサポートします。何かお困りですか？
+                    </div>
+                    <div class="quick-actions">
+                        <button class="quick-btn" data-question="login">ログイン方法</button>
+                        <button class="quick-btn" data-question="map">マップの使い方</button>
+                        <button class="quick-btn" data-question="multiview">マルチビュー</button>
+                        <button class="quick-btn" data-question="search">検索機能</button>
+                        <button class="quick-btn" data-question="cad">CAD表示</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="help-input-area">
+            <div class="help-input-container">
+                <input type="text" class="help-input" id="helpInput" placeholder="質問を入力...">
+                <button class="help-send" id="helpSend">➤</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const helpButton = document.getElementById('helpButton');
+        const helpPanel = document.getElementById('helpPanel');
+        const helpClose = document.getElementById('helpClose');
+        const helpChat = document.getElementById('helpChat');
+        const helpInput = document.getElementById('helpInput');
+        const helpSend = document.getElementById('helpSend');
+
+        const knowledgeBase = {
+            login: {
+                answer: `**ログイン方法**
+
+1. 画面に表示される「User ID」と「Password」を入力してください
+2. 「ACCESS」ボタンをクリック
+3. 認証が成功すると、カメラ一覧画面に移動します
+
+**トラブルシューティング:**
+- 「Authentication Failed」と表示される場合は、IDまたはパスワードが間違っています
+- 何度も失敗するとレート制限がかかることがあります（1分間に10回まで）`,
+                actions: ['map', 'search']
+            },
+            map: {
+                answer: `**マップビューの使い方**
+
+📍 **基本操作:**
+- マウスホイール/ピンチで拡大・縮小
+- ドラッグで地図を移動
+- カメラマーカーをクリックで詳細表示
+
+📹 **マーカーの種類:**
+- 通常マーカー（📹）: 個別カメラ
+- グループマーカー（数字付き円）: 複数カメラのグループ
+- 青い波紋: ACTIVEカメラ
+
+**TIPS:**
+- ズームレベル16以上でグループが個別表示されます
+- サイドバーからカメラ名をクリックすると、その場所にジャンプします`,
+                actions: ['multiview', 'cad']
+            },
+            multiview: {
+                answer: `**マルチビュー機能**
+
+複数のカメラを同時に表示できます。
+
+📺 **使い方:**
+1. カメラカードの「+ SELECT」ボタンで選択（最大9台）
+2. 画面上部の「VIEW X CAMERAS」ボタンをクリック
+3. 選択したカメラが同時に表示されます
+
+⚙️ **便利な機能:**
+- FPS（更新頻度）を1〜30FPSで調整可能
+- カメラをダブルクリックで単独表示に切り替え
+- 全画面表示対応
+
+**NOTE:** Safieカメラは専用ダッシュボードが開きます`,
+                actions: ['search', 'viewer']
+            },
+            search: {
+                answer: `**検索機能**
+
+🔍 **使い方:**
+- 画面上部の検索ボックスにカメラ名を入力
+- リアルタイムで絞り込み表示されます
+- 部分一致で検索可能
+
+**検索のコツ:**
+- グループ名で検索すると、関連カメラがまとめて表示されます
+- 「ACTIVE」で稼働中のカメラだけを絞り込めます`,
+                actions: ['map', 'list']
+            },
+            cad: {
+                answer: `**CADビュー（平面図表示）**
+
+🏗️ **使い方:**
+1. マップビューで「CAD View」ボタンをクリック
+2. 現場の平面図上にカメラ位置が表示されます
+
+**操作方法:**
+- マウスホイールで拡大・縮小
+- ドラッグで移動
+- カメラアイコンをクリックで詳細表示
+- 右上のコントロールボタンで操作
+
+**凡例:**
+- 青く光るマーカー: ACTIVEカメラ
+- 通常マーカー: その他のカメラ`,
+                actions: ['map', 'multiview']
+            },
+            list: {
+                answer: `**リストビュー**
+
+📋 **カメラ一覧の見方:**
+- カード形式でカメラ情報を表示
+- ACTIVEカメラは青いラインで強調表示
+- ID・パスワードは「COPY」ボタンで簡単コピー
+
+**アクション:**
+- 「OPEN CAMERA」: 個別カメラ表示
+- 「+ SELECT」: マルチビュー用に選択
+- カード全体が選択可能状態になります`,
+                actions: ['map', 'multiview']
+            },
+            viewer: {
+                answer: `**個別カメラビューアー**
+
+📹 **機能:**
+- リアルタイム映像表示（デフォルト5FPS）
+- FPS調整: 1〜30FPSで変更可能
+- ズーム機能: ホイールまたはボタンで操作
+- 全画面表示対応
+
+**操作方法:**
+- 🔍ボタン: ズームモード切替
+- ⛶ボタン: 全画面表示
+- ズーム時: ドラッグで移動可能
+- ダブルクリック: ズームトグル
+
+**TIPS:** 
+- 接続エラーが続く場合は「RETRY」ボタンをクリック
+- FPSを下げると通信量が減ります`,
+                actions: ['multiview', 'map']
+            },
+            group: {
+                answer: `**グループマーカー機能**
+
+👥 **グループ表示:**
+- 同じグループのカメラは自動的にまとめて表示されます
+- グループマーカーをクリックすると、所属カメラの一覧が表示されます
+
+**グループ操作:**
+- 「SELECT ALL」: グループ全体を一括選択
+- 個別カメラの選択・表示も可能
+- ACTIVEカメラの数が表示されます
+
+**自動クラスタリング:**
+- ズームアウト時: グループ表示
+- ズームイン時: 個別表示に切り替わります`,
+                actions: ['map', 'multiview']
+            },
+            active: {
+                answer: `**ACTIVEカメラについて**
+
+✨ **ACTIVEカメラとは:**
+現在稼働中・重要なカメラを示すマーカーです。
+
+**表示の特徴:**
+- 青い波紋エフェクト（ソナー）
+- 「ACTIVE」バッジ表示
+- サイドバーでも強調表示
+
+**フィルタリング:**
+- 検索で「ACTIVE」と入力すると、稼働中のカメラだけを表示できます`,
+                actions: ['search', 'map']
+            },
+            fps: {
+                answer: `**FPS（更新頻度）設定**
+
+⚡ **FPSとは:**
+1秒間に何回画像を更新するかの設定です。
+
+**推奨設定:**
+- **30 FPS**: 高速監視（通信量大）
+- **5 FPS**: 通常監視（デフォルト・推奨）
+- **1 FPS**: 低速確認（通信量小）
+
+**使い分け:**
+- リアルタイム監視: 15〜30 FPS
+- 定期確認: 5 FPS
+- 通信節約: 1〜2 FPS
+
+**注意:** FPSが高いほど通信量が増加します`,
+                actions: ['viewer', 'multiview']
+            },
+            error: {
+                answer: `**エラー対処法**
+
+❌ **よくあるエラー:**
+
+**1. 「Authentication Failed」**
+→ IDまたはパスワードを確認してください
+
+**2. 「Connection Error」**
+→ カメラが停止しているか、ネットワークエラーです
+→ 「RETRY」ボタンで再試行
+
+**3. 「Too many requests」**
+→ レート制限に達しました。1分待ってから再試行してください
+
+**4. 画像が表示されない**
+→ ブラウザのキャッシュをクリア
+→ 別のブラウザで試す
+
+**5. 動作が重い**
+→ FPSを下げる
+→ 同時表示カメラ数を減らす`,
+                actions: ['login', 'viewer']
+            }
+        };
+
+        const actionLabels = {
+            login: 'ログイン',
+            map: 'マップ',
+            multiview: 'マルチビュー',
+            search: '検索',
+            cad: 'CAD表示',
+            list: 'リスト表示',
+            viewer: 'カメラ表示',
+            group: 'グループ',
+            active: 'ACTIVE表示',
+            fps: 'FPS設定',
+            error: 'エラー対処'
+        };
+
+        helpButton.addEventListener('click', () => {
+            helpPanel.classList.toggle('show');
+        });
+
+        helpClose.addEventListener('click', () => {
+            helpPanel.classList.remove('show');
+        });
+
+        function addUserMessage(text) {
+            const message = document.createElement('div');
+            message.className = 'chat-message';
+            message.innerHTML = `
+                <div class="chat-avatar user-avatar">👤</div>
+                <div class="chat-content">
+                    <div class="chat-bubble user-bubble">${text}</div>
+                </div>
+            `;
+            helpChat.appendChild(message);
+            helpChat.scrollTop = helpChat.scrollHeight;
+        }
+
+        function addTypingIndicator() {
+            const typing = document.createElement('div');
+            typing.className = 'chat-message';
+            typing.id = 'typingIndicator';
+            typing.innerHTML = `
+                <div class="chat-avatar assistant-avatar">🤖</div>
+                <div class="chat-content">
+                    <div class="typing-indicator">
+                        <div class="typing-dot"></div>
+                        <div class="typing-dot"></div>
+                        <div class="typing-dot"></div>
+                    </div>
+                </div>
+            `;
+            helpChat.appendChild(typing);
+            helpChat.scrollTop = helpChat.scrollHeight;
+        }
+
+        function removeTypingIndicator() {
+            const typing = document.getElementById('typingIndicator');
+            if (typing) typing.remove();
+        }
+
+        function addAssistantMessage(text, actions = []) {
+            const message = document.createElement('div');
+            message.className = 'chat-message';
+            
+            const formattedText = text
+                .replace(/\*\*(.*?)\*\*/g, '<strong style="color: #22c55e;">$1</strong>')
+                .replace(/\n/g, '<br>');
+            
+            let actionsHtml = '';
+            if (actions.length > 0) {
+                actionsHtml = `
+                    <div class="quick-actions">
+                        ${actions.map(action => 
+                            `<button class="quick-btn" data-question="${action}">${actionLabels[action] || action}</button>`
+                        ).join('')}
+                    </div>
+                `;
+            }
+            
+            message.innerHTML = `
+                <div class="chat-avatar assistant-avatar">🤖</div>
+                <div class="chat-content">
+                    <div class="chat-bubble assistant-bubble">${formattedText}</div>
+                    ${actionsHtml}
+                </div>
+            `;
+            helpChat.appendChild(message);
+            helpChat.scrollTop = helpChat.scrollHeight;
+        }
+
+        function handleQuestion(question) {
+            const lowerQuestion = question.toLowerCase();
+            
+            // キーワードマッチング
+            for (const [key, value] of Object.entries(knowledgeBase)) {
+                if (lowerQuestion.includes(key) || 
+                    (actionLabels[key] && lowerQuestion.includes(actionLabels[key].toLowerCase()))) {
+                    return value;
+                }
+            }
+            
+            // 部分マッチング
+            if (lowerQuestion.includes('ログイン') || lowerQuestion.includes('認証')) {
+                return knowledgeBase.login;
+            }
+            if (lowerQuestion.includes('マップ') || lowerQuestion.includes('地図')) {
+                return knowledgeBase.map;
+            }
+            if (lowerQuestion.includes('マルチ') || lowerQuestion.includes('複数')) {
+                return knowledgeBase.multiview;
+            }
+            if (lowerQuestion.includes('検索') || lowerQuestion.includes('探す')) {
+                return knowledgeBase.search;
+            }
+            if (lowerQuestion.includes('cad') || lowerQuestion.includes('平面図')) {
+                return knowledgeBase.cad;
+            }
+            if (lowerQuestion.includes('リスト') || lowerQuestion.includes('一覧')) {
+                return knowledgeBase.list;
+            }
+            if (lowerQuestion.includes('カメラ') || lowerQuestion.includes('映像')) {
+                return knowledgeBase.viewer;
+            }
+            if (lowerQuestion.includes('グループ')) {
+                return knowledgeBase.group;
+            }
+            if (lowerQuestion.includes('active') || lowerQuestion.includes('稼働')) {
+                return knowledgeBase.active;
+            }
+            if (lowerQuestion.includes('fps') || lowerQuestion.includes('更新')) {
+                return knowledgeBase.fps;
+            }
+            if (lowerQuestion.includes('エラー') || lowerQuestion.includes('動かない') || lowerQuestion.includes('表示されない')) {
+                return knowledgeBase.error;
+            }
+            
+            return null;
+        }
+
+        function processQuestion(question) {
+            addUserMessage(question);
+            addTypingIndicator();
+            
+            setTimeout(() => {
+                removeTypingIndicator();
+                
+                const answer = handleQuestion(question);
+                
+                if (answer) {
+                    addAssistantMessage(answer.answer, answer.actions);
+                } else {
+                    addAssistantMessage(
+                        `申し訳ございません。その質問には対応していません。<br><br>以下のトピックについて質問できます：<br>・ログイン方法<br>・マップの使い方<br>・マルチビュー機能<br>・検索機能<br>・CAD表示<br>・カメラビューアー<br>・エラー対処法`,
+                        ['login', 'map', 'multiview', 'search']
+                    );
+                }
+            }, 800);
+        }
+
+        helpSend.addEventListener('click', () => {
+            const question = helpInput.value.trim();
+            if (question) {
+                processQuestion(question);
+                helpInput.value = '';
+            }
+        });
+
+        helpInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                helpSend.click();
+            }
+        });
+
+        helpChat.addEventListener('click', (e) => {
+            if (e.target.classList.contains('quick-btn')) {
+                const question = e.target.dataset.question;
+                const label = e.target.textContent;
+                processQuestion(label);
+            }
+        });
+    </script>
+</body>
+</html>
