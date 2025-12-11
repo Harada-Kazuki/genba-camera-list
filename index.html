@@ -9,52 +9,8 @@
     <link rel="manifest" href="/manifest.json">
     <link rel="apple-touch-icon" href="/android-chrome-192x192.png">
     <meta name="theme-color" content="#e8e8e8">
-    <iframe src="help.html" style="position: fixed; width: 100%; height: 100%; border: none; pointer-events: none; z-index: 9997;"></iframe>
 </head>
 
-    <!-- AIヘルプアシスタント -->
-    <button class="help-button" id="helpButton">?</button>
-
-    <div class="help-panel" id="helpPanel">
-        <div class="help-header">
-            <div class="help-title">AI HELP</div>
-            <button class="help-close" id="helpClose">✕</button>
-        </div>
-        <div class="help-chat" id="helpChat">
-            <div class="chat-message">
-                <div class="chat-avatar assistant-avatar">🤖</div>
-                <div class="chat-content">
-                    <div class="chat-bubble assistant-bubble">
-                        こんにちは！カメラシステムのAIアシスタントです。
-                        <br><br>
-                        このシステムの使い方をサポートします。何かお困りですか？
-                    </div>
-                    <div class="quick-actions">
-                        <button class="quick-btn" data-question="login">ログイン方法</button>
-                        <button class="quick-btn" data-question="map">マップの使い方</button>
-                        <button class="quick-btn" data-question="multiview">マルチビュー</button>
-                        <button class="quick-btn" data-question="search">検索機能</button>
-                        <button class="quick-btn" data-question="cad">CAD表示</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="help-input-area">
-            <div class="help-input-container">
-                <input type="text" class="help-input" id="helpInput" placeholder="質問を入力...">
-                <button class="help-send" id="helpSend">➤</button>
-            </div>
-        </div>
-    </div>
-
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="script.js"></script>
-    <script src="help.js"></script>
-</body>
-</html>
-<body>
-    <div class="noise-bg"></div>
-    <div class="container">
         <!-- ログイン画面 -->
         <div class="login-view" id="loginView">
             <div class="login-box">
@@ -141,5 +97,49 @@
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="script.js"></script>
+    
+    <!-- AIヘルプアシスタント -->
+    <button class="help-button" id="helpButton">?</button>
+
+    <div class="help-panel" id="helpPanel">
+        <div class="help-header">
+            <div class="help-title">AI HELP</div>
+            <button class="help-close" id="helpClose">✕</button>
+        </div>
+        <div class="help-chat" id="helpChat">
+            <div class="chat-message">
+                <div class="chat-avatar assistant-avatar">🤖</div>
+                <div class="chat-content">
+                    <div class="chat-bubble assistant-bubble">
+                        こんにちは！カメラシステムのAIアシスタントです。
+                        <br><br>
+                        このシステムの使い方をサポートします。何かお困りですか？
+                    </div>
+                    <div class="quick-actions">
+                        <button class="quick-btn" data-question="login">ログイン方法</button>
+                        <button class="quick-btn" data-question="map">マップの使い方</button>
+                        <button class="quick-btn" data-question="multiview">マルチビュー</button>
+                        <button class="quick-btn" data-question="search">検索機能</button>
+                        <button class="quick-btn" data-question="cad">CAD表示</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="help-input-area">
+            <div class="help-input-container">
+                <input type="text" class="help-input" id="helpInput" placeholder="質問を入力...">
+                <button class="help-send" id="helpSend">➤</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="script.js"></script>
+    <script src="help.js"></script>
+</body>
+</html>
+<body>
+    <div class="noise-bg"></div>
+    <div class="container">
 </body>
 </html>
