@@ -319,7 +319,7 @@ function createGroupPopupContent(groupName, sites) {
     return `
         <div class="popup-content group-popup-content">
             <div class="popup-title">
-                ${groupName} グループ
+                ${groupName}
                 <span class="popup-group-count">${sites.length} cameras</span>
             </div>
             <div class="group-camera-list" id="groupCameraList-${groupName}">
@@ -1091,3 +1091,4 @@ function initCADView() {
         }
     }
 })();
+
