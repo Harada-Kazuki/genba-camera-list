@@ -3205,6 +3205,10 @@ input::placeholder {
     isolation: isolate;
 }
 
+.help-button * {
+    pointer-events: none;  /* 追加：子要素のクリックイベントを無効化 */
+}
+
 .help-button:hover {
     transform: scale(1.1) rotate(15deg);
     box-shadow: 0 6px 30px rgba(34, 197, 94, 0.6);
@@ -3213,15 +3217,15 @@ input::placeholder {
 .help-button::before {
     content: '';
     position: absolute;
-    top: 0;
-    left: 0;
+    top: 50%;
+    left: 50%;
     width: 100%;
     height: 100%;
     border-radius: 50%;
     border: 2px solid #22c55e;
     animation: pulse-ring 2s infinite;
     pointer-events: none;
-    z-index: -1;
+    transform: translate(-50%, -50%);
 }
 @keyframes pulse-ring {
     0% {
@@ -3534,6 +3538,7 @@ input::placeholder {
         padding: 6px 10px;
     }
 }
+
 
 
 
