@@ -3202,11 +3202,10 @@ input::placeholder {
     display: flex;
     align-items: center;
     justify-content: center;
-    isolation: isolate;
 }
 
 .help-button * {
-    pointer-events: none;  /* 追加：子要素のクリックイベントを無効化 */
+    pointer-events: none;
 }
 
 .help-button:hover {
@@ -3225,15 +3224,15 @@ input::placeholder {
     border: 2px solid #22c55e;
     animation: pulse-ring 2s infinite;
     pointer-events: none;
-    transform: translate(-50%, -50%);
 }
+
 @keyframes pulse-ring {
     0% {
-        transform: scale(1);
+        transform: translate(-50%, -50%) scale(1);
         opacity: 1;
     }
     100% {
-        transform: scale(1.5);
+        transform: translate(-50%, -50%) scale(1.5);
         opacity: 0;
     }
 }
@@ -3538,8 +3537,3 @@ input::placeholder {
         padding: 6px 10px;
     }
 }
-
-
-
-
-
