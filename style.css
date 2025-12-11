@@ -49,7 +49,7 @@ body::after {
     height: 100%;
     background: rgba(209, 213, 219, 0.02);
     pointer-events: none;
-    z-index: 9998;
+    z-index: 9997;  /* 9998 → 9997 に変更 */
     animation: glitch 8s infinite;
 }
 
@@ -3183,6 +3183,10 @@ input::placeholder {
    AIヘルプアシスタント
    ======================================== */
 
+/* ========================================
+   AIヘルプアシスタント
+   ======================================== */
+
 .help-button {
     position: fixed;
     bottom: 30px;
@@ -3194,38 +3198,20 @@ input::placeholder {
     border-radius: 50%;
     color: #0a0a0a;
     font-size: 28px;
+    font-weight: 900;
     cursor: pointer;
     transition: all 0.3s;
     font-family: 'Orbitron', monospace;
-    z-index: 9999;
+    z-index: 10000;  /* 9999 → 10000 に変更 */
     box-shadow: 0 4px 20px rgba(34, 197, 94, 0.4);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.help-button * {
-    pointer-events: none;
+    border: none;
+    outline: none;
 }
 
 .help-button:hover {
     transform: scale(1.1) rotate(15deg);
     box-shadow: 0 6px 30px rgba(34, 197, 94, 0.6);
 }
-
-.help-button::before {
-    content: '';
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 100%;
-    height: 100%;
-    border-radius: 50%;
-    border: 2px solid #22c55e;
-    animation: pulse-ring 2s infinite;
-    pointer-events: none;
-}
-
 @keyframes pulse-ring {
     0% {
         transform: translate(-50%, -50%) scale(1);
@@ -3546,3 +3532,4 @@ input::placeholder {
 .help-button::after {
     pointer-events: none !important;
 }
+
