@@ -5,6 +5,8 @@ let markers = [];
 let selectedCameras = [];
 let cameraDirectionImages = {};
 let safieMultiviewUrls = {};
+let currentZoomLevel = 0;
+let mapEventListenersAttached = false;
 
 function saveToken(token) {
     localStorage.setItem('authToken', token);
@@ -210,6 +212,19 @@ function initMap() {
 }
 
 function placeCameraMarkers() {
+    const newZoomLevel = map.getZoom();
+    const zoomThreshold = 16;
+    
+    // ズームレベルが閾値を跨いでいない場合は何もしない（パフォーマンス改善）
+    const oldShouldCluster = currentZoomLevel < zoomThreshold;
+    const newShouldCluster = newZoomLevel < zoomThreshold;
+    
+    if (currentZoomLevel !== 0 && oldShouldCluster === newShouldCluster) {
+        return; // 表示モードが変わらないなら再描画不要
+    }
+    
+    currentZoomLevel = newZoomLevel;
+    
     // 既存のマーカーをクリア
     markers.forEach(m => map.removeLayer(m.marker));
     markers = [];
@@ -218,7 +233,7 @@ function placeCameraMarkers() {
     const cameraGroups = {};
     allSites.forEach(site => {
         if (site.lat && site.lng) {
-            const groupName = site.name.split('_')[0]; // _の前をグループ名に
+            const groupName = site.name.split('_')[0];
             if (!cameraGroups[groupName]) {
                 cameraGroups[groupName] = [];
             }
@@ -229,37 +244,38 @@ function placeCameraMarkers() {
     // グループごとに処理
     Object.entries(cameraGroups).forEach(([groupName, sites]) => {
         if (sites.length === 1) {
-            // グループが1つだけなら通常のマーカー
             createSingleMarker(sites[0]);
         } else {
-            // 複数ある場合は中心座標を計算
             const centerLat = sites.reduce((sum, s) => sum + s.lat, 0) / sites.length;
             const centerLng = sites.reduce((sum, s) => sum + s.lng, 0) / sites.length;
             
-            // ズームレベルに応じて表示を変える
-            const shouldCluster = map.getZoom() < 16;
-            
-            if (shouldCluster) {
+            if (newShouldCluster) {
                 createGroupMarker(groupName, sites, centerLat, centerLng);
             } else {
-                // ズームインしたら個別マーカーを表示
                 sites.forEach(site => createSingleMarker(site));
             }
         }
     });
 
-    setTimeout(() => {
-        adjustLabelPositions();
-    }, 500);
-    
-    let adjustTimeout;
-    map.on('zoomend moveend', function() {
-        clearTimeout(adjustTimeout);
-        adjustTimeout = setTimeout(() => {
-            placeCameraMarkers(); // ズーム時にマーカーを再配置
+    // ラベル位置調整は初回のみ、またはマーカーが少ない場合のみ
+    if (markers.length < 50) {
+        requestAnimationFrame(() => {
             adjustLabelPositions();
-        }, 100);
-    });
+        });
+    }
+    
+    // イベントリスナーは一度だけ登録
+    if (!mapEventListenersAttached) {
+        mapEventListenersAttached = true;
+        
+        let adjustTimeout;
+        map.on('zoomend', function() {
+            clearTimeout(adjustTimeout);
+            adjustTimeout = setTimeout(() => {
+                placeCameraMarkers();
+            }, 150);
+        });
+    }
 }
 
 function createGroupMarker(groupName, sites, lat, lng) {
@@ -360,7 +376,6 @@ function createGroupPopupContent(groupName, sites) {
 }
 
 function updateGroupPopupContent(groupName, sites, marker) {
-    // ポップアップ内のボタン状態を更新
     updateGroupPopupButtons(groupName);
 }
 
@@ -494,58 +509,48 @@ function createSingleMarker(site) {
 
 function adjustLabelPositions() {
     const markerElements = document.querySelectorAll('.custom-camera-marker');
-    const labelRects = [];
     
-    markerElements.forEach((markerEl, index) => {
+    // マーカーが多すぎる場合はスキップ
+    if (markerElements.length > 100) {
+        return;
+    }
+    
+    const labelRects = [];
+    const OVERLAP_THRESHOLD = 5; // ピクセル単位の余裕
+    
+    markerElements.forEach((markerEl) => {
         const label = markerEl.querySelector('.camera-label-marker');
         if (!label) return;
         
+        // デフォルト位置（下）に設定
         label.style.top = '100%';
         label.style.bottom = 'auto';
         label.style.marginTop = '5px';
         label.style.marginBottom = '0';
         
         const labelRect = label.getBoundingClientRect();
-        const markerRect = markerEl.getBoundingClientRect();
         
-        let hasOverlap = false;
-        
-        labelRects.forEach(otherRect => {
-            if (isOverlapping(labelRect, otherRect)) {
-                hasOverlap = true;
-            }
-        });
-        
-        markerElements.forEach((otherMarker, otherIndex) => {
-            if (index === otherIndex) return;
-            
-            const otherMarkerRect = otherMarker.getBoundingClientRect();
-            if (isOverlapping(labelRect, otherMarkerRect)) {
-                hasOverlap = true;
-            }
-        });
+        // 既存のラベルやマーカーと重なりチェック（簡易版）
+        let hasOverlap = labelRects.some(otherRect => 
+            !(labelRect.right + OVERLAP_THRESHOLD < otherRect.left ||
+              labelRect.left - OVERLAP_THRESHOLD > otherRect.right ||
+              labelRect.bottom + OVERLAP_THRESHOLD < otherRect.top ||
+              labelRect.top - OVERLAP_THRESHOLD > otherRect.bottom)
+        );
         
         if (hasOverlap) {
+            // 重なる場合は上に配置
             label.style.top = 'auto';
             label.style.bottom = '100%';
             label.style.marginTop = '0';
             label.style.marginBottom = '5px';
             
-            const newLabelRect = label.getBoundingClientRect();
-            labelRects.push(newLabelRect);
+            // 更新後の位置を記録
+            labelRects.push(label.getBoundingClientRect());
         } else {
             labelRects.push(labelRect);
         }
     });
-}
-
-function isOverlapping(rect1, rect2) {
-    return !(
-        rect1.right < rect2.left ||
-        rect1.left > rect2.right ||
-        rect1.bottom < rect2.top ||
-        rect1.top > rect2.bottom
-    );
 }
 
 function renderSidebar() {
@@ -752,21 +757,17 @@ function updateMultiViewButton() {
 }
 
 function openMultiView() {
-    // 通常カメラとSafieカメラを分離
     const normalCameras = selectedCameras.filter(cam => !cam.isSafie);
     const safieCameras = selectedCameras.filter(cam => cam.isSafie);
     
-    // Safieカメラの処理
     if (safieCameras.length > 0) {
         if (safieCameras.length === 1) {
-            // Safieカメラ1台のみ: 個別URLを開く
             const safieCamera = safieCameras[0];
             const site = allSites.find(s => s.id === safieCamera.id);
             if (site && site.url) {
                 window.open(site.url, '_blank');
             }
         } else {
-            // Safieカメラ複数: ダッシュボードURLを探す
             const safieIds = safieCameras.map(cam => cam.id).sort().join('_');
             const dashboardUrl = safieMultiviewUrls[safieIds];
             
@@ -778,14 +779,12 @@ function openMultiView() {
         }
     }
     
-    // 通常カメラの処理
     if (normalCameras.length > 0) {
         const cameraIds = normalCameras.map(cam => cam.id).join(',');
         const cameraNames = normalCameras.map(cam => cam.name).join(',');
         window.location.href = `multi-viewer.html?ids=${encodeURIComponent(cameraIds)}&names=${encodeURIComponent(cameraNames)}`;
     }
     
-    // どちらも選択されていない場合
     if (normalCameras.length === 0 && safieCameras.length === 0) {
         showToast('カメラが選択されていません');
     }
