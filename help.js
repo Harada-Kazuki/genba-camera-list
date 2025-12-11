@@ -255,7 +255,7 @@ function removeTypingIndicator() {
     if (typing) typing.remove();
 }
 
-function addAssistantMessage(text, actions = []) {
+function addAssistantMessage(text, actions) {
     const message = document.createElement('div');
     message.className = 'chat-message';
     
@@ -264,8 +264,110 @@ function addAssistantMessage(text, actions = []) {
         .replace(/\n/g, '<br>');
     
     let actionsHtml = '';
-    if (actions.length > 0) {
-        actionsHtml = `
-            <div class="quick-actions">
-                ${actions.map(action => 
-                    `<button class="quick-btn" data-question="${action}">${actionLabels[action] || actio
+    if (actions && actions.length > 0) {
+        const actionButtons = actions.map(action => {
+            const label = actionLabels[action] || action;
+            return '<button class="quick-btn" data-question="' + action + '">' + label + '</button>';
+        }).join('');
+        actionsHtml = '<div class="quick-actions">' + actionButtons + '</div>';
+    }
+    
+    message.innerHTML = `
+        <div class="chat-avatar assistant-avatar">🤖</div>
+        <div class="chat-content">
+            <div class="chat-bubble assistant-bubble">${formattedText}</div>
+            ${actionsHtml}
+        </div>
+    `;
+    helpChat.appendChild(message);
+    helpChat.scrollTop = helpChat.scrollHeight;
+}
+
+function handleQuestion(question) {
+    const lowerQuestion = question.toLowerCase();
+    
+    for (const key in knowledgeBase) {
+        if (lowerQuestion.includes(key) || 
+            (actionLabels[key] && lowerQuestion.includes(actionLabels[key].toLowerCase()))) {
+            return knowledgeBase[key];
+        }
+    }
+    
+    if (lowerQuestion.includes('ログイン') || lowerQuestion.includes('認証')) {
+        return knowledgeBase.login;
+    }
+    if (lowerQuestion.includes('マップ') || lowerQuestion.includes('地図')) {
+        return knowledgeBase.map;
+    }
+    if (lowerQuestion.includes('マルチ') || lowerQuestion.includes('複数')) {
+        return knowledgeBase.multiview;
+    }
+    if (lowerQuestion.includes('検索') || lowerQuestion.includes('探す')) {
+        return knowledgeBase.search;
+    }
+    if (lowerQuestion.includes('cad') || lowerQuestion.includes('平面図')) {
+        return knowledgeBase.cad;
+    }
+    if (lowerQuestion.includes('リスト') || lowerQuestion.includes('一覧')) {
+        return knowledgeBase.list;
+    }
+    if (lowerQuestion.includes('カメラ') || lowerQuestion.includes('映像')) {
+        return knowledgeBase.viewer;
+    }
+    if (lowerQuestion.includes('グループ')) {
+        return knowledgeBase.group;
+    }
+    if (lowerQuestion.includes('active') || lowerQuestion.includes('稼働')) {
+        return knowledgeBase.active;
+    }
+    if (lowerQuestion.includes('fps') || lowerQuestion.includes('更新')) {
+        return knowledgeBase.fps;
+    }
+    if (lowerQuestion.includes('エラー') || lowerQuestion.includes('動かない') || lowerQuestion.includes('表示されない')) {
+        return knowledgeBase.error;
+    }
+    
+    return null;
+}
+
+function processQuestion(question) {
+    addUserMessage(question);
+    addTypingIndicator();
+    
+    setTimeout(() => {
+        removeTypingIndicator();
+        
+        const answer = handleQuestion(question);
+        
+        if (answer) {
+            addAssistantMessage(answer.answer, answer.actions);
+        } else {
+            addAssistantMessage(
+                '申し訳ございません。その質問には対応していません。<br><br>以下のトピックについて質問できます：<br>・ログイン方法<br>・マップの使い方<br>・マルチビュー機能<br>・検索機能<br>・CAD表示<br>・カメラビューアー<br>・エラー対処法',
+                ['login', 'map', 'multiview', 'search']
+            );
+        }
+    }, 800);
+}
+
+helpSend.addEventListener('click', () => {
+    const question = helpInput.value.trim();
+    if (question) {
+        processQuestion(question);
+        helpInput.value = '';
+    }
+});
+
+helpInput.addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') {
+        helpSend.click();
+    }
+});
+
+helpChat.addEventListener('click', (e) => {
+    if (e.target.classList.contains('quick-btn')) {
+        const question = e.target.dataset.question;
+        const label = e.target.textContent;
+        processQuestion(label);
+    }
+});
