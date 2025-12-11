@@ -414,7 +414,7 @@ function selectAllGroupCameras(groupName, event) {
         const canAddToMultiView = !site.redirectUrl || (isSafie && site.url);
         
         if (canAddToMultiView && !selectedCameras.some(cam => cam.id === site.id)) {
-            if (selectedCameras.length < 30) {
+            if (selectedCameras.length < 9) {
                 selectedCameras.push({ 
                     id: site.id, 
                     name: site.name, 
@@ -727,8 +727,8 @@ function toggleCameraSelection(cameraId, cameraName, isSafie, event) {
     if (index > -1) {
         selectedCameras.splice(index, 1);
     } else {
-        if (selectedCameras.length >= 9) {
-            showToast('最大9つまで選択できます');
+        if (selectedCameras.length >= 30) {
+            showToast('最大30つまで選択できます');
             return;
         }
         selectedCameras.push({ id: cameraId, name: cameraName, isSafie: isSafie });
@@ -1091,5 +1091,6 @@ function initCADView() {
         }
     }
 })();
+
 
 
