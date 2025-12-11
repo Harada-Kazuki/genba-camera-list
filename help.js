@@ -1,23 +1,11 @@
 // AIヘルプアシスタント
-document.addEventListener('DOMContentLoaded', function() {
-    const helpButton = document.getElementById('helpButton');
-    const helpPanel = document.getElementById('helpPanel');
-    const helpClose = document.getElementById('helpClose');
-    const helpChat = document.getElementById('helpChat');
-    const helpInput = document.getElementById('helpInput');
-    const helpSend = document.getElementById('helpSend');
+const helpButton = document.getElementById('helpButton');
+const helpPanel = document.getElementById('helpPanel');
+const helpClose = document.getElementById('helpClose');
+const helpChat = document.getElementById('helpChat');
+const helpInput = document.getElementById('helpInput');
+const helpSend = document.getElementById('helpSend');
 
-    if (!helpButton) {
-        console.error('helpButton not found');
-        return;
-    }
-
-    helpButton.addEventListener('click', function(e) {
-        e.preventDefault();
-        e.stopPropagation();
-        console.log('Help button clicked!'); // デバッグ用
-        helpPanel.classList.toggle('show');
-    });
 const knowledgeBase = {
     login: {
         answer: `**ログイン方法**
