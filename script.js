@@ -414,7 +414,7 @@ function selectAllGroupCameras(groupName, event) {
         const canAddToMultiView = !site.redirectUrl || (isSafie && site.url);
         
         if (canAddToMultiView && !selectedCameras.some(cam => cam.id === site.id)) {
-            if (selectedCameras.length < 9) {
+            if (selectedCameras.length < 30) {
                 selectedCameras.push({ 
                     id: site.id, 
                     name: site.name, 
@@ -1091,4 +1091,5 @@ function initCADView() {
         }
     }
 })();
+
 
