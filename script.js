@@ -775,16 +775,14 @@ function openMultiView() {
 }
 
 function openInNewWindow(url) {
-    // 新しいウィンドウとして開く（タブではなく）
-    const windowFeatures = 'width=1200,height=800,menubar=yes,toolbar=yes,location=yes,status=yes,resizable=yes,scrollbars=yes';
+    const windowFeatures = 'width=1200,height=800,resizable=yes';
     const newWindow = window.open(url, '_blank', windowFeatures);
-    
+
     if (!newWindow) {
         showToast('ポップアップがブロックされました。ブラウザの設定を確認してください');
         return false;
     }
-    
-    // ウィンドウにフォーカス
+
     newWindow.focus();
     return true;
 }
@@ -1153,4 +1151,5 @@ function initCADView() {
         }
     }
 })();
+
 
