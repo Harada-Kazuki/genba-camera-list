@@ -755,7 +755,12 @@ function openMultiView() {
             const safieCamera = safieCameras[0];
             const site = allSites.find(s => s.id === safieCamera.id);
             if (site && site.url) {
-                window.open(site.url, '_blank', 'noopener,noreferrer');
+                const newWindow = window.open('', '_blank');
+                if (newWindow) {
+                    newWindow.location.href = site.url;
+                } else {
+                    showToast('ポップアップがブロックされました。ブラウザの設定を確認してください');
+                }
             }
         } else {
             // 複数カメラの場合は組み合わせを試行
@@ -775,7 +780,22 @@ function openMultiView() {
 }
 
 function openSafieCamerasIntelligently(safieCameras) {
-    // グループ名でカメラを分類
+    // まず全体の組み合わせを試す
+    const allSafieIds = safieCameras.map(cam => cam.id).sort().join('_');
+    const allDashboardUrl = safieMultiviewUrls[allSafieIds];
+    
+    if (allDashboardUrl) {
+        // 全体の組み合わせが存在する場合は1つのウィンドウで開く
+        const newWindow = window.open('', '_blank');
+        if (newWindow) {
+            newWindow.location.href = allDashboardUrl;
+        } else {
+            showToast('ポップアップがブロックされました。ブラウザの設定を確認してください');
+        }
+        return;
+    }
+    
+    // 全体の組み合わせがない場合、グループごとに分割
     const groups = {};
     safieCameras.forEach(cam => {
         const groupName = cam.name.split('_')[0];
@@ -786,12 +806,17 @@ function openSafieCamerasIntelligently(safieCameras) {
     });
     
     // 各グループごとに処理
+    let windowsOpened = 0;
     Object.entries(groups).forEach(([groupName, cameras]) => {
         if (cameras.length === 1) {
             // 単一カメラは個別に開く
             const site = allSites.find(s => s.id === cameras[0].id);
             if (site && site.url) {
-                window.open(site.url, '_blank', 'noopener,noreferrer');
+                const newWindow = window.open('', '_blank');
+                if (newWindow) {
+                    newWindow.location.href = site.url;
+                    windowsOpened++;
+                }
             }
         } else {
             // 複数カメラの場合は組み合わせURLを探す
@@ -800,19 +825,31 @@ function openSafieCamerasIntelligently(safieCameras) {
             
             if (dashboardUrl) {
                 // 対応する組み合わせがある場合
-                window.open(dashboardUrl, '_blank', 'noopener,noreferrer');
+                const newWindow = window.open('', '_blank');
+                if (newWindow) {
+                    newWindow.location.href = dashboardUrl;
+                    windowsOpened++;
+                }
             } else {
                 // 対応する組み合わせがない場合は個別に開く
                 showToast(`${groupName}グループは個別ウィンドウで表示します`);
                 cameras.forEach(cam => {
                     const site = allSites.find(s => s.id === cam.id);
                     if (site && site.url) {
-                        window.open(site.url, '_blank', 'noopener,noreferrer');
+                        const newWindow = window.open('', '_blank');
+                        if (newWindow) {
+                            newWindow.location.href = site.url;
+                            windowsOpened++;
+                        }
                     }
                 });
             }
         }
     });
+    
+    if (windowsOpened === 0) {
+        showToast('ポップアップがブロックされました。ブラウザの設定を確認してください');
+    }
 }
 
 function showLoginView() {
