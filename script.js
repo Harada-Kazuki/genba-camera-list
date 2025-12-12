@@ -755,12 +755,7 @@ function openMultiView() {
             const safieCamera = safieCameras[0];
             const site = allSites.find(s => s.id === safieCamera.id);
             if (site && site.url) {
-                const newWindow = window.open('', '_blank');
-                if (newWindow) {
-                    newWindow.location.href = site.url;
-                } else {
-                    showToast('ポップアップがブロックされました。ブラウザの設定を確認してください');
-                }
+                openInNewWindow(site.url);
             }
         } else {
             // 複数カメラの場合は組み合わせを試行
@@ -779,6 +774,21 @@ function openMultiView() {
     }
 }
 
+function openInNewWindow(url) {
+    // 新しいウィンドウとして開く（タブではなく）
+    const windowFeatures = 'width=1200,height=800,menubar=yes,toolbar=yes,location=yes,status=yes,resizable=yes,scrollbars=yes';
+    const newWindow = window.open(url, '_blank', windowFeatures);
+    
+    if (!newWindow) {
+        showToast('ポップアップがブロックされました。ブラウザの設定を確認してください');
+        return false;
+    }
+    
+    // ウィンドウにフォーカス
+    newWindow.focus();
+    return true;
+}
+
 function openSafieCamerasIntelligently(safieCameras) {
     // まず全体の組み合わせを試す
     const allSafieIds = safieCameras.map(cam => cam.id).sort().join('_');
@@ -786,13 +796,9 @@ function openSafieCamerasIntelligently(safieCameras) {
     
     if (allDashboardUrl) {
         // 全体の組み合わせが存在する場合は1つのウィンドウで開く
-        const newWindow = window.open('', '_blank');
-        if (newWindow) {
-            newWindow.location.href = allDashboardUrl;
-        } else {
-            showToast('ポップアップがブロックされました。ブラウザの設定を確認してください');
+        if (openInNewWindow(allDashboardUrl)) {
+            return;
         }
-        return;
     }
     
     // 全体の組み合わせがない場合、グループごとに分割
@@ -812,9 +818,7 @@ function openSafieCamerasIntelligently(safieCameras) {
             // 単一カメラは個別に開く
             const site = allSites.find(s => s.id === cameras[0].id);
             if (site && site.url) {
-                const newWindow = window.open('', '_blank');
-                if (newWindow) {
-                    newWindow.location.href = site.url;
+                if (openInNewWindow(site.url)) {
                     windowsOpened++;
                 }
             }
@@ -825,9 +829,7 @@ function openSafieCamerasIntelligently(safieCameras) {
             
             if (dashboardUrl) {
                 // 対応する組み合わせがある場合
-                const newWindow = window.open('', '_blank');
-                if (newWindow) {
-                    newWindow.location.href = dashboardUrl;
+                if (openInNewWindow(dashboardUrl)) {
                     windowsOpened++;
                 }
             } else {
@@ -836,9 +838,7 @@ function openSafieCamerasIntelligently(safieCameras) {
                 cameras.forEach(cam => {
                     const site = allSites.find(s => s.id === cam.id);
                     if (site && site.url) {
-                        const newWindow = window.open('', '_blank');
-                        if (newWindow) {
-                            newWindow.location.href = site.url;
+                        if (openInNewWindow(site.url)) {
                             windowsOpened++;
                         }
                     }
