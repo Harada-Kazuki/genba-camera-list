@@ -215,21 +215,18 @@ function placeCameraMarkers() {
     const newZoomLevel = map.getZoom();
     const zoomThreshold = 16;
     
-    // ズームレベルが閾値を跨いでいない場合は何もしない（パフォーマンス改善）
     const oldShouldCluster = currentZoomLevel < zoomThreshold;
     const newShouldCluster = newZoomLevel < zoomThreshold;
     
     if (currentZoomLevel !== 0 && oldShouldCluster === newShouldCluster) {
-        return; // 表示モードが変わらないなら再描画不要
+        return;
     }
     
     currentZoomLevel = newZoomLevel;
     
-    // 既存のマーカーをクリア
     markers.forEach(m => map.removeLayer(m.marker));
     markers = [];
     
-    // グループごとにカメラを分類
     const cameraGroups = {};
     allSites.forEach(site => {
         if (site.lat && site.lng) {
@@ -241,7 +238,6 @@ function placeCameraMarkers() {
         }
     });
     
-    // グループごとに処理
     Object.entries(cameraGroups).forEach(([groupName, sites]) => {
         if (sites.length === 1) {
             createSingleMarker(sites[0]);
@@ -257,14 +253,12 @@ function placeCameraMarkers() {
         }
     });
 
-    // ラベル位置調整は初回のみ、またはマーカーが少ない場合のみ
     if (markers.length < 50) {
         requestAnimationFrame(() => {
             adjustLabelPositions();
         });
     }
     
-    // イベントリスナーは一度だけ登録
     if (!mapEventListenersAttached) {
         mapEventListenersAttached = true;
         
@@ -510,19 +504,17 @@ function createSingleMarker(site) {
 function adjustLabelPositions() {
     const markerElements = document.querySelectorAll('.custom-camera-marker');
     
-    // マーカーが多すぎる場合はスキップ
     if (markerElements.length > 100) {
         return;
     }
     
     const labelRects = [];
-    const OVERLAP_THRESHOLD = 5; // ピクセル単位の余裕
+    const OVERLAP_THRESHOLD = 5;
     
     markerElements.forEach((markerEl) => {
         const label = markerEl.querySelector('.camera-label-marker');
         if (!label) return;
         
-        // デフォルト位置（下）に設定
         label.style.top = '100%';
         label.style.bottom = 'auto';
         label.style.marginTop = '5px';
@@ -530,7 +522,6 @@ function adjustLabelPositions() {
         
         const labelRect = label.getBoundingClientRect();
         
-        // 既存のラベルやマーカーと重なりチェック（簡易版）
         let hasOverlap = labelRects.some(otherRect => 
             !(labelRect.right + OVERLAP_THRESHOLD < otherRect.left ||
               labelRect.left - OVERLAP_THRESHOLD > otherRect.right ||
@@ -539,13 +530,11 @@ function adjustLabelPositions() {
         );
         
         if (hasOverlap) {
-            // 重なる場合は上に配置
             label.style.top = 'auto';
             label.style.bottom = '100%';
             label.style.marginTop = '0';
             label.style.marginBottom = '5px';
             
-            // 更新後の位置を記録
             labelRects.push(label.getBoundingClientRect());
         } else {
             labelRects.push(labelRect);
@@ -762,20 +751,15 @@ function openMultiView() {
     
     if (safieCameras.length > 0) {
         if (safieCameras.length === 1) {
+            // 単一カメラは新しいウィンドウで開く
             const safieCamera = safieCameras[0];
             const site = allSites.find(s => s.id === safieCamera.id);
             if (site && site.url) {
-                window.open(site.url, '_blank');
+                window.open(site.url, '_blank', 'noopener,noreferrer');
             }
         } else {
-            const safieIds = safieCameras.map(cam => cam.id).sort().join('_');
-            const dashboardUrl = safieMultiviewUrls[safieIds];
-            
-            if (dashboardUrl) {
-                window.open(dashboardUrl, '_blank');
-            } else {
-                showToast(`Safieカメラ組み合わせ [${safieIds}] のダッシュボードURLが設定されていません`);
-            }
+            // 複数カメラの場合は組み合わせを試行
+            openSafieCamerasIntelligently(safieCameras);
         }
     }
     
@@ -788,6 +772,47 @@ function openMultiView() {
     if (normalCameras.length === 0 && safieCameras.length === 0) {
         showToast('カメラが選択されていません');
     }
+}
+
+function openSafieCamerasIntelligently(safieCameras) {
+    // グループ名でカメラを分類
+    const groups = {};
+    safieCameras.forEach(cam => {
+        const groupName = cam.name.split('_')[0];
+        if (!groups[groupName]) {
+            groups[groupName] = [];
+        }
+        groups[groupName].push(cam);
+    });
+    
+    // 各グループごとに処理
+    Object.entries(groups).forEach(([groupName, cameras]) => {
+        if (cameras.length === 1) {
+            // 単一カメラは個別に開く
+            const site = allSites.find(s => s.id === cameras[0].id);
+            if (site && site.url) {
+                window.open(site.url, '_blank', 'noopener,noreferrer');
+            }
+        } else {
+            // 複数カメラの場合は組み合わせURLを探す
+            const safieIds = cameras.map(cam => cam.id).sort().join('_');
+            const dashboardUrl = safieMultiviewUrls[safieIds];
+            
+            if (dashboardUrl) {
+                // 対応する組み合わせがある場合
+                window.open(dashboardUrl, '_blank', 'noopener,noreferrer');
+            } else {
+                // 対応する組み合わせがない場合は個別に開く
+                showToast(`${groupName}グループは個別ウィンドウで表示します`);
+                cameras.forEach(cam => {
+                    const site = allSites.find(s => s.id === cam.id);
+                    if (site && site.url) {
+                        window.open(site.url, '_blank', 'noopener,noreferrer');
+                    }
+                });
+            }
+        }
+    });
 }
 
 function showLoginView() {
@@ -1091,6 +1116,3 @@ function initCADView() {
         }
     }
 })();
-
-
-
