@@ -158,7 +158,7 @@ function renderSites(sites) {
                     ` : ''}
                 </div>
                 ${viewerUrl ? `
-                <a href="${viewerUrl}" class="open-link" ${isExternalLink ? 'target="_blank" rel="noopener noreferrer"' : ''}>
+                <a href="#" class="open-link" onclick="openInNewWindow('${viewerUrl}'); return false;">
                     OPEN CAMERA
                 </a>
                 ` : ''}
@@ -351,7 +351,7 @@ function createGroupPopupContent(groupName, sites) {
                                 </button>
                                 ` : ''}
                                 ${viewerUrl ? `
-                                <a href="${viewerUrl}" class="group-open-btn" ${isExternalLink ? 'target="_blank" rel="noopener noreferrer"' : ''}>
+                                <a href="#" class="group-open-btn" onclick="openInNewWindow('${viewerUrl}'); return false;">
                                     OPEN
                                 </a>
                                 ` : ''}
@@ -482,7 +482,7 @@ function createSingleMarker(site) {
             </button>
             ` : ''}
             ${viewerUrl ? `
-            <a href="${viewerUrl}" class="popup-btn" ${isExternalLink ? 'target="_blank" rel="noopener noreferrer"' : ''}>
+            <a href="#" class="popup-btn" onclick="openInNewWindow('${viewerUrl}'); return false;">
                 OPEN CAMERA
             </a>
             ` : ''}
@@ -987,7 +987,7 @@ function initCADView() {
                     </button>
                     ` : ''}
                     ${viewerUrl ? `
-                    <a href="${viewerUrl}" class="cad-popup-btn" ${isExternalLink ? 'target="_blank" rel="noopener noreferrer"' : ''}>
+                    <a href="#" class="cad-popup-btn" onclick="openInNewWindow('${viewerUrl}'); return false;">
                         OPEN CAMERA
                     </a>
                     ` : ''}
@@ -1153,3 +1153,4 @@ function initCADView() {
         }
     }
 })();
+
