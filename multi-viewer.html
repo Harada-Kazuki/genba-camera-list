@@ -332,7 +332,8 @@
             .grid-6,
             .grid-7,
             .grid-8,
-            .grid-9,{
+            .grid-9,
+            {
                 grid-template-columns: repeat(2, 1fr);
             }
         }
@@ -350,8 +351,8 @@
                 <option value="33">30 FPS</option>
                 <option value="66">15 FPS</option>
                 <option value="100">10 FPS</option>
-                <option value="200">5 FPS</option>
-                <option value="500" selected>2 FPS</option>
+                <option value="200" selected>5 FPS</option>
+                <option value="500">2 FPS</option>
                 <option value="1000">1 FPS</option>
             </select>
         </div>
@@ -406,8 +407,10 @@
             const name = cameraNames[index] || `Camera ${index + 1}`;
             const view = document.createElement('div');
             view.className = 'camera-view';
+            view.dataset.index = index;
             view.innerHTML = `
                 <div class="camera-label">${name}</div>
+                <button class="remove-btn" title="カメラを削除">×</button>
                 <div class="loading" id="loading-${index}">
                     <div class="loading-text">CONNECTING...</div>
                     <div class="loading-bar"></div>
@@ -419,7 +422,15 @@
             `;
 
             view.addEventListener('dblclick', () => {
+                if (e.target.classList.contains('remove-btn')) return;
                 window.location.href = `viewer.html?cameraId=${encodeURIComponent(id)}&name=${encodeURIComponent(name)}`;
+            });
+
+            // ×ボタンのイベント
+            const removeBtn = view.querySelector('.remove-btn');
+            removeBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                removeCamera(index, id);
             });
             
             gridContainer.appendChild(view);
@@ -509,6 +520,67 @@
         function stopAllStreams() {
             intervals.forEach(interval => clearInterval(interval));
             intervals = [];
+        }
+
+               function removeCamera(index, cameraId) {
+            // インターバルを停止
+            if (intervals[index]) {
+                clearInterval(intervals[index]);
+                intervals[index] = null;
+            }
+            
+            // カメラIDと名前の配列から削除
+            const idIndex = cameraIds.indexOf(cameraId);
+            if (idIndex > -1) {
+                cameraIds.splice(idIndex, 1);
+                cameraNames.splice(idIndex, 1);
+            }
+            
+            // DOM要素を削除
+            const view = document.querySelector(`[data-index="${index}"]`);
+            if (view) {
+                view.remove();
+            }
+            
+            // エラーカウントを削除
+            delete errorCounts[index];
+            
+            // カメラが0になったらインデックスページに戻る
+            if (cameraIds.length === 0) {
+                window.location.href = 'index.html';
+                return;
+            }
+            
+            // グリッドレイアウトを更新
+            updateGridLayout();
+            
+            // タイトルを更新
+            titleElement.textContent = `${cameraIds.length} CAMERA VIEW`;
+        }
+        
+        function updateGridLayout() {
+            const count = cameraIds.length;
+            gridContainer.className = 'grid-container';
+            
+            if (count === 1) {
+                gridContainer.classList.add('grid-1');
+            } else if (count === 2) {
+                gridContainer.classList.add('grid-2');
+            } else if (count === 3) {
+                gridContainer.classList.add('grid-3');
+            } else if (count === 4) {
+                gridContainer.classList.add('grid-4');
+            } else if (count === 5) {
+                gridContainer.classList.add('grid-5');
+            } else if (count === 6) {
+                gridContainer.classList.add('grid-6');
+            } else if (count === 7) {
+                gridContainer.classList.add('grid-7');
+            } else if (count === 8) {
+                gridContainer.classList.add('grid-8');
+            } else {
+                gridContainer.classList.add('grid-9');
+            }
         }
         
         if (cameraIds.length > 0 && authToken) {
