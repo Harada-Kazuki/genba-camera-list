@@ -3652,17 +3652,8 @@ input::placeholder {
     transition: opacity 0.3s;
 }
 
-.site-card-mini:hover {
-    border-color: #404040;
-    transform: translateX(3px);
-}
-
 .site-card-mini:hover::before {
     opacity: 1;
-}
-
-.site-card-mini.selected {
-    border-color: #22c55e;
 }
 
 .site-card-mini.selected::before {
@@ -3670,8 +3661,13 @@ input::placeholder {
     opacity: 1;
 }
 
+.site-card-mini.active-card::before {
+    background: #05dff7;
+    opacity: 1;
+    width: 3px;
+}
+
 .site-card-mini.active-card {
-    border-left: 3px solid #05dff7;
 }
 
 .site-header-mini {
@@ -3915,3 +3911,4 @@ input::placeholder {
         padding: 10px 12px;
     }
 }
+
