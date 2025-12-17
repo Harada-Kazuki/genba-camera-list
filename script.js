@@ -818,6 +818,7 @@ document.querySelectorAll('.tab').forEach(tab => {
                     map.invalidateSize();
                 }, 100);
             }
+            renderSidebar();
         }
     });
 });
@@ -1266,6 +1267,7 @@ function initCADView() {
         }
     }
 })();
+
 
 
 
