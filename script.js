@@ -7,6 +7,7 @@ let cameraDirectionImages = {};
 let safieMultiviewUrls = {};
 let currentZoomLevel = 0;
 let mapEventListenersAttached = false;
+let sidebarGroupStates = {};
 
 function saveToken(token) {
     localStorage.setItem('authToken', token);
@@ -631,6 +632,11 @@ function renderSidebar() {
         const activeCount = groupSites.filter(s => s.isActive).length;
         const hasActive = activeCount > 0;
         
+        // ▼ この3行を追加
+        const isOpen = sidebarGroupStates[groupName] || false;
+        const displayStyle = isOpen ? 'block' : 'none';
+        const iconText = isOpen ? '▲' : '▼';
+        
         return `
         <div class="sidebar-group ${hasActive ? 'sidebar-group-active' : ''}">
             <div class="sidebar-group-header" onclick="toggleSidebarGroup(event, 'sidebar-group-${groupName}')">
@@ -639,9 +645,9 @@ function renderSidebar() {
                     <div class="sidebar-group-count">${groupSites.length} cameras</div>
                 </div>
                 ${hasActive ? `<span class="sidebar-group-badge">${activeCount} ACTIVE</span>` : ''}
-                <span class="sidebar-expand-icon">▼</span>
+                <span class="sidebar-expand-icon">${iconText}</span>
             </div>
-            <div class="sidebar-group-body" id="sidebar-group-${groupName}" style="display: none;">
+            <div class="sidebar-group-body" id="sidebar-group-${groupName}" style="display: ${displayStyle};">
                 ${groupSites.map(site => createSidebarItem(site)).join('')}
             </div>
         </div>
@@ -650,7 +656,6 @@ function renderSidebar() {
     
     updateSidebarMultiviewButton();
 }
-
 function createSidebarItem(site) {
     const isSafie = site.isSafie;
     
@@ -689,13 +694,16 @@ function toggleSidebarGroup(event, groupId) {
     event.stopPropagation();
     const groupBody = document.getElementById(groupId);
     const expandIcon = event.currentTarget.querySelector('.sidebar-expand-icon');
+    const groupName = groupId.replace('sidebar-group-', '');
     
     if (groupBody.style.display === 'none') {
         groupBody.style.display = 'block';
         expandIcon.textContent = '▲';
+        sidebarGroupStates[groupName] = true;
     } else {
         groupBody.style.display = 'none';
         expandIcon.textContent = '▼';
+        sidebarGroupStates[groupName] = false;
     }
 }
 
@@ -846,7 +854,7 @@ function updateMultiViewButton() {
         const btn = document.createElement('button');
         btn.id = 'multiViewBtn';
         btn.className = 'multi-view-btn';
-        btn.innerHTML = `VIEW ${selectedCameras.length} CAMERAS`;
+        btn.textContent = `VIEW ${selectedCameras.length} CAMERA${selectedCameras.length > 1 ? 'S' : ''}`;
         btn.onclick = openMultiView;
         document.querySelector('.header').appendChild(btn);
     }
@@ -1258,6 +1266,7 @@ function initCADView() {
         }
     }
 })();
+
 
 
 
