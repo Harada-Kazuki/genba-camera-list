@@ -85,6 +85,7 @@ async function loadSites() {
             safieMultiviewUrls = data.safieMultiviewUrls || {};
             renderSites(allSites);
             initMap();
+            updateCameraCount();
             return true;
         }
         return false;
@@ -92,6 +93,12 @@ async function loadSites() {
         console.error('Load sites error:', error);
         return false;
     }
+    function updateCameraCount() {
+    const countElement = document.getElementById('cameraCount');
+    if (countElement && allSites) {
+        countElement.textContent = `${allSites.length} CAMERAS`;
+    }
+}
 }
 
 function renderSites(sites) {
@@ -129,11 +136,11 @@ function renderSites(sites) {
                     <div class="group-count">${groupSites.length} cameras</div>
                 </div>
                 ${hasActive ? `<span class="group-active-badge">${activeCount} ACTIVE</span>` : ''}
-                <button class="group-expand-btn" onclick="toggleGroupExpand(event, '${groupName}')">
+                <button class="group-expand-btn" onclick="toggleGroupExpand(event, '${groupName.replace(/'/g, "\\'")}')">
                     <span class="expand-icon">▼</span>
                 </button>
             </div>
-            <div class="group-card-body" id="group-${groupName}" style="display: none;">
+            <div class="group-card-body" id="group-${CSS.escape(groupName)}" style="display: none;">
                 ${groupSites.map(site => createSiteCard(site)).join('')}
             </div>
         </div>
@@ -141,6 +148,13 @@ function renderSites(sites) {
     }).join('');
     
     updateMultiViewButton();
+}
+
+function updateCameraCount() {
+    const countElement = document.getElementById('cameraCount');
+    if (countElement && allSites) {
+        countElement.textContent = `${allSites.length} CAMERAS`;
+    }
 }
 
 function createSiteCard(site) {
@@ -207,10 +221,18 @@ function createSiteCard(site) {
 
 function toggleGroupExpand(event, groupName) {
     event.stopPropagation();
-    const groupBody = document.getElementById(`group-${groupName}`);
+    
+    // エスケープ処理を追加（特殊文字対応）
+    const safeGroupName = CSS.escape(groupName);
+    const groupBody = document.getElementById(`group-${safeGroupName}`);
     const expandIcon = event.currentTarget.querySelector('.expand-icon');
     
-    if (groupBody.style.display === 'none') {
+    if (!groupBody) {
+        console.error('Group not found:', groupName);
+        return;
+    }
+    
+    if (groupBody.style.display === 'none' || groupBody.style.display === '') {
         groupBody.style.display = 'grid';
         expandIcon.textContent = '▲';
     } else {
@@ -600,45 +622,87 @@ function renderSidebar() {
         site.name.toLowerCase().includes(searchTerm)
     );
     
-    sidebarList.innerHTML = filtered.map(site => {
-        const isSafie = site.isSafie;
-        
-        let viewerUrl;
-        let isExternalLink = false;
-        let canAddToMultiView = false;
-        
-        if (site.redirectUrl && site.redirectUrl.trim() !== '') {
-            viewerUrl = site.redirectUrl;
-            isExternalLink = true;
-        } else if (isSafie && site.url) {
-            viewerUrl = site.url;
-            isExternalLink = true;
-            canAddToMultiView = true;
-        } else if (!isSafie) {
-            viewerUrl = `viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}`;
-            isExternalLink = false;
-            canAddToMultiView = true;
+    // グループ化
+    const cameraGroups = {};
+    filtered.forEach(site => {
+        const groupName = site.name.split('_')[0];
+        if (!cameraGroups[groupName]) {
+            cameraGroups[groupName] = [];
         }
-        
-        const isSelected = selectedCameras.some(cam => cam.id === site.id);
-        const isActive = site.isActive || false;
+        cameraGroups[groupName].push(site);
+    });
+    
+    // グループごとに表示
+    sidebarList.innerHTML = Object.entries(cameraGroups).map(([groupName, groupSites]) => {
+        const activeCount = groupSites.filter(s => s.isActive).length;
+        const hasActive = activeCount > 0;
         
         return `
-        <div class="sidebar-item ${isSelected ? 'selected' : ''} ${isActive ? 'active-camera' : ''}" data-site-id="${site.id}">
-            <div class="sidebar-item-header" onclick="centerMapOnCamera('${site.id}')">
-                <div class="sidebar-item-name">${site.name}</div>
-                ${isActive ? '<span class="active-badge">ACTIVE</span>' : ''}
+        <div class="sidebar-group ${hasActive ? 'sidebar-group-active' : ''}">
+            <div class="sidebar-group-header" onclick="toggleSidebarGroup(event, 'sidebar-group-${groupName}')">
+                <div class="sidebar-group-info">
+                    <div class="sidebar-group-name">${groupName}</div>
+                    <div class="sidebar-group-count">${groupSites.length} cameras</div>
+                </div>
+                ${hasActive ? `<span class="sidebar-group-badge">${activeCount} ACTIVE</span>` : ''}
+                <span class="sidebar-expand-icon">▼</span>
             </div>
-            ${canAddToMultiView ? `
-            <button class="sidebar-select-btn ${isSelected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', ${isSafie}, event)">
-                ${isSelected ? '✓' : '+'}
-            </button>
-            ` : ''}
+            <div class="sidebar-group-body" id="sidebar-group-${groupName}" style="display: none;">
+                ${groupSites.map(site => createSidebarItem(site)).join('')}
+            </div>
         </div>
         `;
     }).join('');
     
     updateSidebarMultiviewButton();
+}
+
+function createSidebarItem(site) {
+    const isSafie = site.isSafie;
+    
+    let viewerUrl;
+    let canAddToMultiView = false;
+    
+    if (site.redirectUrl && site.redirectUrl.trim() !== '') {
+        viewerUrl = site.redirectUrl;
+    } else if (isSafie && site.url) {
+        viewerUrl = site.url;
+        canAddToMultiView = true;
+    } else if (!isSafie) {
+        viewerUrl = `viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}`;
+        canAddToMultiView = true;
+    }
+    
+    const isSelected = selectedCameras.some(cam => cam.id === site.id);
+    const isActive = site.isActive || false;
+    
+    return `
+    <div class="sidebar-item ${isSelected ? 'selected' : ''} ${isActive ? 'active-camera' : ''}" data-site-id="${site.id}">
+        <div class="sidebar-item-header" onclick="centerMapOnCamera('${site.id}')">
+            <div class="sidebar-item-name">${site.name}</div>
+            ${isActive ? '<span class="active-badge">ACTIVE</span>' : ''}
+        </div>
+        ${canAddToMultiView ? `
+        <button class="sidebar-select-btn ${isSelected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', ${isSafie}, event)">
+            ${isSelected ? '✓' : '+'}
+        </button>
+        ` : ''}
+    </div>
+    `;
+}
+
+function toggleSidebarGroup(event, groupId) {
+    event.stopPropagation();
+    const groupBody = document.getElementById(groupId);
+    const expandIcon = event.currentTarget.querySelector('.sidebar-expand-icon');
+    
+    if (groupBody.style.display === 'none') {
+        groupBody.style.display = 'block';
+        expandIcon.textContent = '▲';
+    } else {
+        groupBody.style.display = 'none';
+        expandIcon.textContent = '▼';
+    }
 }
 
 function updateMarkerPopup(cameraId) {
@@ -1200,6 +1264,7 @@ function initCADView() {
         }
     }
 })();
+
 
 
 
