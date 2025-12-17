@@ -105,69 +105,118 @@ function renderSites(sites) {
     }
 
     noResults.style.display = 'none';
-    container.innerHTML = sites.map(site => {
-        const isSafie = site.isSafie;
-        
-        let viewerUrl;
-        let isExternalLink = false;
-        let canAddToMultiView = false;
-        
-        if (site.redirectUrl && site.redirectUrl.trim() !== '') {
-            viewerUrl = site.redirectUrl;
-            isExternalLink = true;
-        } else if (isSafie && site.url) {
-            viewerUrl = site.url;
-            isExternalLink = true;
-            canAddToMultiView = true;
-        } else if (!isSafie) {
-            viewerUrl = `viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}`;
-            isExternalLink = false;
-            canAddToMultiView = true;
+    
+    // グループ化
+    const cameraGroups = {};
+    sites.forEach(site => {
+        const groupName = site.name.split('_')[0];
+        if (!cameraGroups[groupName]) {
+            cameraGroups[groupName] = [];
         }
-        
-        const isSelected = selectedCameras.some(cam => cam.id === site.id);
+        cameraGroups[groupName].push(site);
+    });
+    
+    // グループごとに表示
+    container.innerHTML = Object.entries(cameraGroups).map(([groupName, groupSites]) => {
+        const activeCount = groupSites.filter(s => s.isActive).length;
+        const hasActive = activeCount > 0;
         
         return `
-        <div class="site-card ${isSelected ? 'selected' : ''} ${site.isActive ? 'active-card' : ''}">
-            <div class="site-header">
-                <div class="site-name-wrapper">
-                    <div class="site-name">${site.name}</div>
-                    ${site.isActive ? '<span class="active-badge">ACTIVE</span>' : ''}
+        <div class="site-group-card ${hasActive ? 'has-active-group' : ''}">
+            <div class="group-card-header">
+                <div class="group-card-title">
+                    <div class="group-name">${groupName}</div>
+                    <div class="group-count">${groupSites.length} cameras</div>
                 </div>
-                ${canAddToMultiView ? `
-                <button class="select-btn ${isSelected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', ${isSafie}, event)">
-                    ${isSelected ? '✓ SELECTED' : '+ SELECT'}
+                ${hasActive ? `<span class="group-active-badge">${activeCount} ACTIVE</span>` : ''}
+                <button class="group-expand-btn" onclick="toggleGroupExpand(event, '${groupName}')">
+                    <span class="expand-icon">▼</span>
                 </button>
-                ` : ''}
             </div>
-            <div class="site-body">
-                <div class="site-info">
-                    ${site.id ? `
-                    <div class="info-item">
-                        <span class="info-label">ID</span>
-                        <span class="info-value">${site.id}</span>
-                        <button class="copy-btn" onclick="copyToClipboard('${site.id.replace(/'/g, "\\'")}')">COPY</button>
-                    </div>
-                    ` : ''}
-                    ${site.password ? `
-                    <div class="info-item">
-                        <span class="info-label">PASS</span>
-                        <span class="info-value">${site.password}</span>
-                        <button class="copy-btn" onclick="copyToClipboard('${site.password.replace(/'/g, "\\'")}')">COPY</button>
-                    </div>
-                    ` : ''}
-                </div>
-                ${viewerUrl ? `
-                <a href="#" class="open-link" onclick="openInNewWindow('${viewerUrl}'); return false;">
-                    OPEN CAMERA
-                </a>
-                ` : ''}
+            <div class="group-card-body" id="group-${groupName}" style="display: none;">
+                ${groupSites.map(site => createSiteCard(site)).join('')}
             </div>
         </div>
         `;
     }).join('');
     
     updateMultiViewButton();
+}
+
+function createSiteCard(site) {
+    const isSafie = site.isSafie;
+    
+    let viewerUrl;
+    let isExternalLink = false;
+    let canAddToMultiView = false;
+    
+    if (site.redirectUrl && site.redirectUrl.trim() !== '') {
+        viewerUrl = site.redirectUrl;
+        isExternalLink = true;
+    } else if (isSafie && site.url) {
+        viewerUrl = site.url;
+        isExternalLink = true;
+        canAddToMultiView = true;
+    } else if (!isSafie) {
+        viewerUrl = `viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}`;
+        isExternalLink = false;
+        canAddToMultiView = true;
+    }
+    
+    const isSelected = selectedCameras.some(cam => cam.id === site.id);
+    
+    return `
+    <div class="site-card-mini ${isSelected ? 'selected' : ''} ${site.isActive ? 'active-card' : ''}">
+        <div class="site-header-mini">
+            <div class="site-name-wrapper-mini">
+                <div class="site-name-mini">${site.name}</div>
+                ${site.isActive ? '<span class="active-badge-mini">ACTIVE</span>' : ''}
+            </div>
+            ${canAddToMultiView ? `
+            <button class="select-btn-mini ${isSelected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', ${isSafie}, event)">
+                ${isSelected ? '✓' : '+'}
+            </button>
+            ` : ''}
+        </div>
+        <div class="site-body-mini">
+            <div class="site-info-mini">
+                ${site.id ? `
+                <div class="info-item-mini">
+                    <span class="info-label-mini">ID</span>
+                    <span class="info-value-mini">${site.id}</span>
+                    <button class="copy-btn-mini" onclick="copyToClipboard('${site.id.replace(/'/g, "\\'")}')">COPY</button>
+                </div>
+                ` : ''}
+                ${site.password ? `
+                <div class="info-item-mini">
+                    <span class="info-label-mini">PASS</span>
+                    <span class="info-value-mini">${site.password}</span>
+                    <button class="copy-btn-mini" onclick="copyToClipboard('${site.password.replace(/'/g, "\\'")}')">COPY</button>
+                </div>
+                ` : ''}
+            </div>
+            ${viewerUrl ? `
+            <a href="#" class="open-link-mini" onclick="openInNewWindow('${viewerUrl}'); return false;">
+                OPEN CAMERA
+            </a>
+            ` : ''}
+        </div>
+    </div>
+    `;
+}
+
+function toggleGroupExpand(event, groupName) {
+    event.stopPropagation();
+    const groupBody = document.getElementById(`group-${groupName}`);
+    const expandIcon = event.currentTarget.querySelector('.expand-icon');
+    
+    if (groupBody.style.display === 'none') {
+        groupBody.style.display = 'grid';
+        expandIcon.textContent = '▲';
+    } else {
+        groupBody.style.display = 'none';
+        expandIcon.textContent = '▼';
+    }
 }
 
 function initMap() {
@@ -1151,5 +1200,6 @@ function initCADView() {
         }
     }
 })();
+
 
 
