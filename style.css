@@ -3828,3 +3828,90 @@ input::placeholder {
         gap: 5px;
     }
 }
+/* サイドバーグループスタイル */
+.sidebar-group {
+    margin-bottom: 10px;
+    border: 1px solid #2a2a2a;
+    background: rgba(0, 0, 0, 0.2);
+    transition: all 0.3s;
+}
+
+.sidebar-group.sidebar-group-active {
+    border-color: #05dff7;
+    box-shadow: 0 0 15px rgba(5, 223, 247, 0.1);
+}
+
+.sidebar-group-header {
+    padding: 12px 15px;
+    background: rgba(0, 0, 0, 0.3);
+    border-bottom: 1px solid #2a2a2a;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    transition: background 0.3s;
+}
+
+.sidebar-group-header:hover {
+    background: rgba(0, 0, 0, 0.5);
+}
+
+.sidebar-group-info {
+    flex: 1;
+}
+
+.sidebar-group-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: #d4d4d4;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 3px;
+}
+
+.sidebar-group-count {
+    font-size: 9px;
+    color: #808080;
+    letter-spacing: 1px;
+}
+
+.sidebar-group-badge {
+    font-size: 8px;
+    padding: 3px 8px;
+    background: #05dff7;
+    color: #0a0a0a;
+    border-radius: 2px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    white-space: nowrap;
+    animation: badge-pulse 2s infinite;
+}
+
+.sidebar-expand-icon {
+    font-size: 12px;
+    color: #808080;
+    transition: transform 0.3s;
+}
+
+.sidebar-group-body {
+    padding: 5px;
+}
+
+.sidebar-group-body .sidebar-item {
+    margin-bottom: 5px;
+}
+
+@media (max-width: 768px) {
+    .sidebar-group-name {
+        font-size: 12px;
+    }
+    
+    .sidebar-group-count {
+        font-size: 8px;
+    }
+    
+    .sidebar-group-header {
+        padding: 10px 12px;
+    }
+}
