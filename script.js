@@ -811,6 +811,8 @@ document.querySelectorAll('.tab').forEach(tab => {
         
         if (tabName === 'list') {
             document.getElementById('listTab').classList.add('active');
+            // LIST VIEWに切り替わったらマルチビューボタンを非表示
+            updateMultiViewButton();
         } else if (tabName === 'map') {
             document.getElementById('mapTab').classList.add('active');
             if (map) {
@@ -819,6 +821,8 @@ document.querySelectorAll('.tab').forEach(tab => {
                 }, 100);
             }
             renderSidebar();
+            // MAP VIEWに切り替わったらマルチビューボタンを表示
+            updateMultiViewButton();
         }
     });
 });
@@ -851,13 +855,21 @@ function updateMultiViewButton() {
         existingBtn.remove();
     }
     
-    if (selectedCameras.length > 0) {
+    // MAP VIEWが表示されているときのみボタンを表示
+    const mapTab = document.querySelector('.tab[data-tab="map"]');
+    const isMapActive = mapTab && mapTab.classList.contains('active');
+    
+    if (selectedCameras.length > 0 && isMapActive) {
         const btn = document.createElement('button');
         btn.id = 'multiViewBtn';
         btn.className = 'multi-view-btn';
         btn.textContent = `VIEW ${selectedCameras.length} CAMERA${selectedCameras.length > 1 ? 'S' : ''}`;
         btn.onclick = openMultiView;
-        document.querySelector('.header').appendChild(btn);
+        
+        const header = document.querySelector('.header');
+        if (header) {
+            header.appendChild(btn);
+        }
     }
 }
 
@@ -1267,6 +1279,7 @@ function initCADView() {
         }
     }
 })();
+
 
 
 
