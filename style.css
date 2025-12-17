@@ -3654,6 +3654,7 @@ input::placeholder {
 
 .site-card-mini:hover::before {
     opacity: 1;
+    transform: translateX(3px);
 }
 
 .site-card-mini.selected::before {
@@ -3665,9 +3666,6 @@ input::placeholder {
     background: #05dff7;
     opacity: 1;
     width: 3px;
-}
-
-.site-card-mini.active-card {
 }
 
 .site-header-mini {
@@ -3911,4 +3909,5 @@ input::placeholder {
         padding: 10px 12px;
     }
 }
+
 
