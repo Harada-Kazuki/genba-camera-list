@@ -93,11 +93,12 @@ async function loadSites() {
         console.error('Load sites error:', error);
         return false;
     }
-    function updateCameraCount() {
-    const countElement = document.getElementById('cameraCount');
-    if (countElement && allSites) {
-        countElement.textContent = `${allSites.length} CAMERAS`;
-    }
+}
+
+function updateCameraCount() {
+const countElement = document.getElementById('cameraCount');
+if (countElement && allSites) {
+    countElement.textContent = `${allSites.length} CAMERAS`;
 }
 }
 
@@ -148,13 +149,6 @@ function renderSites(sites) {
     }).join('');
     
     updateMultiViewButton();
-}
-
-function updateCameraCount() {
-    const countElement = document.getElementById('cameraCount');
-    if (countElement && allSites) {
-        countElement.textContent = `${allSites.length} CAMERAS`;
-    }
 }
 
 function createSiteCard(site) {
@@ -1264,6 +1258,7 @@ function initCADView() {
         }
     }
 })();
+
 
 
 
