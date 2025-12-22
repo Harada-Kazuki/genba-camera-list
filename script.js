@@ -555,7 +555,8 @@ function renderSidebar() {
     const sidebarList = document.getElementById('sidebarList');
     if (!sidebarList) return;
     
-    const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+    const searchInput = document.getElementById('searchInput');
+    const searchTerm = searchInput ? searchInput.value.toLowerCase() : '';  // ★★★ null チェック追加 ★★★
     const filtered = allSites.filter(site => 
         site.name.toLowerCase().includes(searchTerm)
     );
@@ -1222,3 +1223,4 @@ function initCADView() {
         }
     }
 })();
+
