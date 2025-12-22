@@ -1187,7 +1187,6 @@ function initCADView() {
         const success = await loadSites();
         if (success) {
             showSitesView();
-            renderSidebar();
             document.querySelector('.tab[data-tab="map"]').click();
             renderSidebar();
             
@@ -1223,7 +1222,3 @@ function initCADView() {
         }
     }
 })();
-
-
-
-
