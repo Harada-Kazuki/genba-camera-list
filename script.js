@@ -1189,7 +1189,6 @@ function initCADView() {
         if (success) {
             showSitesView();
             document.querySelector('.tab[data-tab="map"]').click();
-            renderSidebar();
             
             const sidebarMultiviewBtn = document.getElementById('sidebarMultiviewBtn');
             if (sidebarMultiviewBtn) {
@@ -1223,4 +1222,5 @@ function initCADView() {
         }
     }
 })();
+
 
