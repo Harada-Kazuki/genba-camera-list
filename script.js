@@ -85,7 +85,7 @@ async function loadSites() {
             cameraDirectionImages = data.cameraDirectionImages || {};
             safieMultiviewUrls = data.safieMultiviewUrls || {};
             renderSites(allSites);
-            initMap();
+            await initMap();
             updateCameraCount();
             return true;
         }
@@ -180,9 +180,10 @@ function renderSites(sites) {
 }
 
 function initMap() {
-    if (map) {
-        map.remove();
-    }
+    return new Promise((resolve) => {
+        if (map) {
+            map.remove();
+        }
 
     let initialLat = 35.1624038;
     let initialLng = 136.9331657;
@@ -215,9 +216,12 @@ function initMap() {
             placeCameraMarkers();
             setTimeout(() => {
                 map.invalidateSize();
-            }, 100);
+                placeCameraMarkers();
+                resolve();
+            }, 150);
         });
     }, 100);
+    });
 }
 
 function placeCameraMarkers() {
@@ -1187,6 +1191,7 @@ function initCADView() {
         const success = await loadSites();
         if (success) {
             showSitesView();
+            await new Promise(resolve => setTimeout(resolve, 200));
             document.querySelector('.tab[data-tab="map"]').click();
             renderSidebar();
             
@@ -1205,7 +1210,10 @@ function initCADView() {
                         document.getElementById('mapContainer').style.display = 'block';
                         document.getElementById('cadContainer').style.display = 'none';
                         if (map) {
-                            setTimeout(() => map.invalidateSize(), 100);
+                            setTimeout(() => {
+                                map.invalidateSize();
+                                placeCameraMarkers();  // ← この行を追加
+                            }, 100);
                         }
                     } else {
                         document.getElementById('mapContainer').style.display = 'none';
@@ -1222,6 +1230,7 @@ function initCADView() {
         }
     }
 })();
+
 
 
 
