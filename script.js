@@ -221,13 +221,26 @@ function initMap() {
 }
 
 function placeCameraMarkers() {
+    console.log('=== placeCameraMarkers called ===');
+    console.log('map:', map);
+    console.log('allSites:', allSites);
+    console.log('allSites.length:', allSites.length);
+    
+    if (!map) {
+        console.error('Map is not initialized!');
+        return;
+    }
+    
     const newZoomLevel = map.getZoom();
+    console.log('currentZoomLevel:', currentZoomLevel, 'newZoomLevel:', newZoomLevel);
+    
     const zoomThreshold = 16;
     
     const oldShouldCluster = currentZoomLevel < zoomThreshold;
     const newShouldCluster = newZoomLevel < zoomThreshold;
     
     if (currentZoomLevel !== 0 && oldShouldCluster === newShouldCluster) {
+        console.log('Skipping marker placement - zoom clustering state unchanged');
         return;
     }
     
@@ -246,8 +259,11 @@ function placeCameraMarkers() {
             cameraGroups[groupName].push(site);
         }
     });
+    console.log('cameraGroups:', cameraGroups);
+    console.log('Number of groups:', Object.keys(cameraGroups).length);
     
     Object.entries(cameraGroups).forEach(([groupName, sites]) => {
+        console.log(`Processing group: ${groupName} with ${sites.length} cameras`);
         if (sites.length === 1) {
             createSingleMarker(sites[0]);
         } else {
@@ -261,6 +277,8 @@ function placeCameraMarkers() {
             }
         }
     });
+
+    console.log('Total markers created:', markers.length);
 
     if (markers.length < 50) {
         requestAnimationFrame(() => {
@@ -1222,4 +1240,5 @@ function initCADView() {
         }
     }
 })();
+
 
