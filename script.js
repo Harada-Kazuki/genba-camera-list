@@ -182,6 +182,9 @@ function renderSites(sites) {
 function initMap() {
     if (map) {
         map.remove();
+        map = null;
+        markers = [];
+        mapEventListnersAttached = false;
     }
 
     let initialLat = 35.1624038;
@@ -193,6 +196,63 @@ function initMap() {
         initialLng = allSites[0].lng;
         initialZoom = 15;
     }
+
+    // マップコンテナの存在確認とリトライ
+    let retryCount = 0;
+    const maxRetries = 5;
+
+    const tryInitMap = () => {
+        const mapContainer = document.getElementById('mapContainer');
+        
+        if (!mapContainer || mapContainer.offsetParent === null) {
+            retryCount++;
+            if (retryCount < maxRetries) {
+                console.log(`Map container not ready, retry ${retryCount}/${maxRetries}`);
+                setTimeout(tryInitMap, 200);
+                return;
+            } else {
+                console.error('Failed to initialize map: container not found');
+                return;
+            }
+        }
+
+        try {
+            map = L.map('mapContainer', {
+                zoomSnap: 0.5,
+                zoomDelta: 0.5,
+                wheelPxPerZoomLevel: 120,
+                zoomAnimation: true,
+                zoomAnimationThreshold: 4
+            }).setView([initialLat, initialLng], initialZoom);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors',
+                maxZoom: 19,
+                updateWhenIdle: false,
+                updateWhenZooming: true,
+                keepBuffer: 2
+            }).addTo(map);
+
+            map.whenReady(() => {
+                console.log('Map is ready, placing markers...');
+                // マップの初期化完了後、少し待ってからマーカー配置
+                setTimeout(() => {
+                    placeCameraMarkers();
+                    map.invalidateSize();
+                    console.log('Markers placed, count:', markers.length);
+                }, 300);
+            });
+        } catch (error) {
+            console.error('Map initialization error:', error);
+            retryCount++;
+            if (retryCount < maxRetries) {
+                setTimeout(tryInitMap, 300);
+            }
+        }
+    };
+
+    setTimeout(tryInitMap, 100);
+}
 
     setTimeout(() => {
         map = L.map('mapContainer', {
@@ -218,7 +278,7 @@ function initMap() {
             }, 500);
         });
     }, 100);
-}
+
 
 function placeCameraMarkers() {
     console.log('=== placeCameraMarkers called ===');
@@ -1240,5 +1300,3 @@ function initCADView() {
         }
     }
 })();
-
-
