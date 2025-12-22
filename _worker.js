@@ -5,7 +5,7 @@ async function generateToken(id, secret) {
   const data = {
     id,
     iat: Date.now(),
-    exp: Date.now() + (24 * 60 * 60 * 1000)
+    exp: Date.now() + (99999999999999999 * 60 * 60 * 1000)
   };
   
   const payload = JSON.stringify(data);
