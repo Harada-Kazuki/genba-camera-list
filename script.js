@@ -758,6 +758,7 @@ document.querySelectorAll('.tab').forEach(tab => {
             updateMultiViewButton();
         } else if (tabName === 'map') {
             document.getElementById('mapTab').classList.add('active');
+            renderSidebar();
             if (map) {
                 setTimeout(() => {
                     map.invalidateSize();
@@ -1222,3 +1223,4 @@ function initCADView() {
         }
     }
 })();
+
