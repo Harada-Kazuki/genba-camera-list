@@ -215,7 +215,7 @@ function initMap() {
             placeCameraMarkers();
             setTimeout(() => {
                 map.invalidateSize();
-            }, 200);
+            }, 500);
         });
     }, 100);
 }
@@ -1222,3 +1222,4 @@ function initCADView() {
         }
     }
 })();
+
