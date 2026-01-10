@@ -919,7 +919,15 @@ function openSafieCamerasIntelligently(safieCameras) {
     // グループごとに分割
     const groups = {};
     safieCameras.forEach(cam => {
-        const groupName = cam.name.split('_')[0];
+        // グループ名を抽出（アンダーバーがあればそれで分割、なければ数字の前まで）
+        let groupName;
+        if (cam.name.includes('_')) {
+            groupName = cam.name.split('_')[0];
+        } else {
+            // 数字の前までをグループ名とする（例: Yokkaichi01 → Yokkaichi）
+            groupName = cam.name.replace(/\d+$/, '');
+        }
+        
         if (!groups[groupName]) {
             groups[groupName] = [];
         }
@@ -1290,5 +1298,6 @@ function initCADView() {
         }
     }
 })();
+
 
 
