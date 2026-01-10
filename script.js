@@ -877,18 +877,46 @@ function openInNewWindow(url) {
 }
 
 function openSafieCamerasIntelligently(safieCameras) {
-    // まず全体の組み合わせを試す
-    const allSafieIds = safieCameras.map(cam => cam.id).sort().join('_');
-    const allDashboardUrl = safieMultiviewUrls[allSafieIds];
-    
-    if (allDashboardUrl) {
-        // 全体の組み合わせが存在する場合は1つのウィンドウで開く
-        if (openInNewWindow(allDashboardUrl)) {
-            return;
+    // 登録されているマルチビュー組み合わせを探す（部分一致も含む）
+    function findBestMatch(cameras) {
+        const cameraIds = cameras.map(cam => cam.id).sort();
+        
+        // まず全体の完全一致を試す
+        const fullKey = cameraIds.join('_');
+        if (safieMultiviewUrls[fullKey]) {
+            return { url: safieMultiviewUrls[fullKey], matched: cameras, unmatched: [] };
         }
+        
+        // 部分的な組み合わせを探す（最大のものから）
+        for (let i = cameraIds.length - 1; i >= 2; i--) {
+            // すべての組み合わせを試す
+            const combinations = getCombinations(cameraIds, i);
+            for (const combo of combinations) {
+                const key = combo.sort().join('_');
+                if (safieMultiviewUrls[key]) {
+                    const matched = cameras.filter(cam => combo.includes(cam.id));
+                    const unmatched = cameras.filter(cam => !combo.includes(cam.id));
+                    return { url: safieMultiviewUrls[key], matched, unmatched };
+                }
+            }
+        }
+        
+        return null;
     }
     
-    // 全体の組み合わせがない場合、グループごとに分割
+    // 配列から指定数の組み合わせを生成
+    function getCombinations(array, size) {
+        if (size === 1) return array.map(item => [item]);
+        const result = [];
+        array.forEach((item, index) => {
+            const remaining = array.slice(index + 1);
+            const combos = getCombinations(remaining, size - 1);
+            combos.forEach(combo => result.push([item, ...combo]));
+        });
+        return result;
+    }
+    
+    // グループごとに分割
     const groups = {};
     safieCameras.forEach(cam => {
         const groupName = cam.name.split('_')[0];
@@ -898,35 +926,57 @@ function openSafieCamerasIntelligently(safieCameras) {
         groups[groupName].push(cam);
     });
     
-    // 各グループごとに処理
     let windowsOpened = 0;
+    const processedCameras = new Set();
+    
     Object.entries(groups).forEach(([groupName, cameras]) => {
-        if (cameras.length === 1) {
+        // すでに処理済みのカメラを除外
+        const remainingCameras = cameras.filter(cam => !processedCameras.has(cam.id));
+        
+        if (remainingCameras.length === 0) return;
+        
+        if (remainingCameras.length === 1) {
             // 単一カメラは個別に開く
-            const site = allSites.find(s => s.id === cameras[0].id);
+            const site = allSites.find(s => s.id === remainingCameras[0].id);
             if (site && site.url) {
                 if (openInNewWindow(site.url)) {
                     windowsOpened++;
+                    processedCameras.add(remainingCameras[0].id);
                 }
             }
         } else {
-            // 複数カメラの場合は組み合わせURLを探す
-            const safieIds = cameras.map(cam => cam.id).sort().join('_');
-            const dashboardUrl = safieMultiviewUrls[safieIds];
+            // 最適な組み合わせを探す
+            const match = findBestMatch(remainingCameras);
             
-            if (dashboardUrl) {
-                // 対応する組み合わせがある場合
-                if (openInNewWindow(dashboardUrl)) {
+            if (match) {
+                // マッチした組み合わせを開く
+                if (openInNewWindow(match.url)) {
                     windowsOpened++;
+                    match.matched.forEach(cam => processedCameras.add(cam.id));
+                }
+                
+                // マッチしなかったカメラは個別に開く
+                if (match.unmatched.length > 0) {
+                    showToast(`${groupName}: ${match.unmatched.length}台は個別ウィンドウで表示します`);
+                    match.unmatched.forEach(cam => {
+                        const site = allSites.find(s => s.id === cam.id);
+                        if (site && site.url) {
+                            if (openInNewWindow(site.url)) {
+                                windowsOpened++;
+                                processedCameras.add(cam.id);
+                            }
+                        }
+                    });
                 }
             } else {
-                // 対応する組み合わせがない場合は個別に開く
+                // どの組み合わせも見つからない場合は全て個別に開く
                 showToast(`${groupName}グループは個別ウィンドウで表示します`);
-                cameras.forEach(cam => {
+                remainingCameras.forEach(cam => {
                     const site = allSites.find(s => s.id === cam.id);
                     if (site && site.url) {
                         if (openInNewWindow(site.url)) {
                             windowsOpened++;
+                            processedCameras.add(cam.id);
                         }
                     }
                 });
@@ -1240,4 +1290,5 @@ function initCADView() {
         }
     }
 })();
+
 
