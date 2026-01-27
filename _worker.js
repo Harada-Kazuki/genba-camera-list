@@ -445,7 +445,7 @@ export default {
               'Authorization': `Basic ${credentials}`,
               'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
             },
-            signal: AbortSignal.timeout(10000)
+            signal: AbortSignal.timeout(15000)
           });
         } catch (fetchError) {
           console.error('Camera fetch error:', fetchError);
