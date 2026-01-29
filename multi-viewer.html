@@ -128,6 +128,40 @@
             border-color: #d4d4d4;
         }
 
+        /* 接続状態インジケーター追加 */
+        .connection-status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 10px;
+            color: #808080;
+            letter-spacing: 1px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #22c55e;
+            box-shadow: 0 0 10px #22c55e;
+            animation: pulse-dot 2s infinite;
+        }
+
+        .status-dot.warning {
+            background: #f59e0b;
+            box-shadow: 0 0 10px #f59e0b;
+        }
+
+        .status-dot.error {
+            background: #dc2626;
+            box-shadow: 0 0 10px #dc2626;
+        }
+
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
         .grid-container {
             width: 100%;
             height: calc(100vh - 60px);
@@ -137,50 +171,11 @@
             padding: 2px;
         }
 
-        .grid-1 {
-            grid-template-columns: 1fr;
-            grid-template-rows: 1fr;
-        }
-
-        .grid-2 {
-            grid-template-columns: repeat(2, 1fr);
-            grid-template-rows: 1fr;
-        }
-
-        .grid-3 {
-            grid-template-columns: repeat(2, 1fr);
-            grid-template-rows: repeat(2, 1fr);
-        }
-
-        .grid-4 {
-            grid-template-columns: repeat(2, 1fr);
-            grid-template-rows: repeat(2, 1fr);
-        }
-
-        .grid-5 {
-            grid-template-columns: repeat(3, 1fr);
-            grid-template-rows: repeat(2, 1fr);
-        }
-
-        .grid-6 {
-            grid-template-columns: repeat(3, 1fr);
-            grid-template-rows: repeat(2, 1fr);
-        }
-
-        .grid-7 {
-            grid-template-columns: repeat(3, 1fr);
-            grid-template-rows: repeat(3, 1fr);
-        }
-
-        .grid-8 {
-            grid-template-columns: repeat(3, 1fr);
-            grid-template-rows: repeat(3, 1fr);
-        }
-
-        .grid-9 {
-            grid-template-columns: repeat(3, 1fr);
-            grid-template-rows: repeat(3, 1fr);
-        }
+        .grid-1 { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+        .grid-2 { grid-template-columns: repeat(2, 1fr); grid-template-rows: 1fr; }
+        .grid-3, .grid-4 { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(2, 1fr); }
+        .grid-5, .grid-6 { grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); }
+        .grid-7, .grid-8, .grid-9 { grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); }
 
         .camera-view {
             background: #000;
@@ -204,10 +199,34 @@
             z-index: 5;
         }
 
-                .remove-btn {
+        /* カメラステータスインジケーター */
+        .camera-status {
             position: absolute;
             top: 10px;
             right: 10px;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #22c55e;
+            box-shadow: 0 0 10px #22c55e;
+            z-index: 5;
+            animation: pulse-dot 2s infinite;
+        }
+
+        .camera-status.warning {
+            background: #f59e0b;
+            box-shadow: 0 0 10px #f59e0b;
+        }
+
+        .camera-status.error {
+            background: #dc2626;
+            box-shadow: 0 0 10px #dc2626;
+        }
+
+        .remove-btn {
+            position: absolute;
+            top: 10px;
+            right: 30px;
             background: rgba(220, 38, 38, 0.9);
             border: 1px solid #dc2626;
             color: #fff;
@@ -317,6 +336,26 @@
             display: block;
         }
 
+        /* リトライカウンター */
+        .retry-counter {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            background: rgba(20, 20, 20, 0.95);
+            border: 1px solid #f59e0b;
+            color: #f59e0b;
+            padding: 5px 10px;
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            z-index: 5;
+            display: none;
+        }
+
+        .retry-counter.show {
+            display: block;
+        }
+
         @media (max-width: 768px) {
             .header {
                 flex-direction: column;
@@ -343,29 +382,9 @@
                 padding: 6px 12px;
             }
 
-            .grid-2,
-            .grid-3,
-            .grid-4,
-            .grid-5,
-            .grid-6,
-            .grid-7,
-            .grid-8,
-            .grid-9{
+            .grid-2, .grid-3, .grid-4, .grid-5, .grid-6, .grid-7, .grid-8, .grid-9 {
                 grid-template-columns: 1fr;
                 grid-template-rows: repeat(auto-fit, minmax(200px, 1fr));
-            }
-        }
-
-        @media (min-width: 769px) and (max-width: 1024px) {
-            .grid-3,
-            .grid-4,
-            .grid-5,
-            .grid-6,
-            .grid-7,
-            .grid-8,
-            .grid-9,
-            {
-                grid-template-columns: repeat(2, 1fr);
             }
         }
     </style>
@@ -377,14 +396,16 @@
             <div class="title" id="title">MULTI VIEW</div>
         </div>
         <div class="fps-control">
+            <div class="connection-status">
+                <span class="status-dot" id="globalStatus"></span>
+                <span id="globalStatusText">CONNECTING</span>
+            </div>
             <span class="fps-label">FPS:</span>
             <select class="fps-select" id="fpsSelect">
-                <option value="33">30 FPS</option>
-                <option value="66">15 FPS</option>
-                <option value="100">10 FPS</option>
+                <option value="1000" selected>1 FPS (推奨)</option>
+                <option value="500">2 FPS</option>
+                <option value="333">3 FPS</option>
                 <option value="200">5 FPS</option>
-                <option value="500" selected>2 FPS</option>
-                <option value="1000">1 FPS</option>
             </select>
         </div>
     </div>
@@ -399,37 +420,27 @@
         const gridContainer = document.getElementById('gridContainer');
         const fpsSelect = document.getElementById('fpsSelect');
         const titleElement = document.getElementById('title');
+        const globalStatus = document.getElementById('globalStatus');
+        const globalStatusText = document.getElementById('globalStatusText');
         
-        let refreshRate = 200;
+        let refreshRate = 1000; // デフォルト1FPS
         let intervals = [];
         let authToken = localStorage.getItem('authToken');
         
-        // 各カメラのエラーカウント
-        const errorCounts = {};
-        const MAX_ERRORS = 5; // 連続5回エラーでエラー表示
+        // 改善されたエラー管理
+        const cameraStates = {};
+        const MAX_CONSECUTIVE_ERRORS = 3; // 連続エラー数を3に削減
+        const RETRY_DELAY = 2000; // リトライまでの待機時間（2秒）
+        const MAX_RETRIES = 10; // 最大リトライ回数を増加
+        const REQUEST_TIMEOUT = 8000; // タイムアウトを8秒に短縮
         
         // グリッドクラスを設定
-        if (cameraIds.length === 1) {
-            gridContainer.className = 'grid-container grid-1';
-        } else if (cameraIds.length === 2) {
-            gridContainer.className = 'grid-container grid-2';
-        } else if (cameraIds.length === 3) {
-            gridContainer.className = 'grid-container grid-3';
-        } else if (cameraIds.length === 4) {
-            gridContainer.className = 'grid-container grid-4';
-        } else if (cameraIds.length === 5) {
-            gridContainer.className = 'grid-container grid-5';
-        } else if (cameraIds.length === 6) {
-            gridContainer.className = 'grid-container grid-6';
-        } else if (cameraIds.length === 7) {
-            gridContainer.className = 'grid-container grid-7';
-        } else if (cameraIds.length === 8) {
-            gridContainer.className = 'grid-container grid-8';
-        } else if (cameraIds.length === 9) {
-            gridContainer.className = 'grid-container grid-9';
-        } else {
-            gridContainer.className = 'grid-container grid-9';
-        }
+        const gridClass = cameraIds.length <= 1 ? 'grid-1' :
+                         cameraIds.length === 2 ? 'grid-2' :
+                         cameraIds.length <= 4 ? 'grid-4' :
+                         cameraIds.length <= 6 ? 'grid-6' :
+                         'grid-9';
+        gridContainer.className = `grid-container ${gridClass}`;
         
         titleElement.textContent = `${cameraIds.length} CAMERA VIEW`;
         
@@ -441,6 +452,7 @@
             view.dataset.index = index;
             view.innerHTML = `
                 <div class="camera-label">${name}</div>
+                <div class="camera-status" id="status-${index}"></div>
                 <button class="remove-btn" title="カメラを削除">×</button>
                 <div class="loading" id="loading-${index}">
                     <div class="loading-text">CONNECTING...</div>
@@ -449,15 +461,17 @@
                 <div class="error-message" id="error-${index}">
                     CONNECTION ERROR
                 </div>
+                <div class="retry-counter" id="retry-${index}">
+                    RETRY: <span id="retry-count-${index}">0</span>/${MAX_RETRIES}
+                </div>
                 <img class="camera-image" id="image-${index}" alt="${name}">
             `;
 
-            view.addEventListener('dblclick', () => {
+            view.addEventListener('dblclick', (e) => {
                 if (e.target.classList.contains('remove-btn')) return;
                 window.location.href = `viewer.html?cameraId=${encodeURIComponent(id)}&name=${encodeURIComponent(name)}`;
             });
 
-            // ×ボタンのイベント
             const removeBtn = view.querySelector('.remove-btn');
             removeBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
@@ -466,30 +480,62 @@
             
             gridContainer.appendChild(view);
             
-            // エラーカウント初期化
-            errorCounts[index] = 0;
+            // カメラ状態の初期化
+            cameraStates[index] = {
+                consecutiveErrors: 0,
+                totalErrors: 0,
+                retryCount: 0,
+                lastSuccessTime: null,
+                isRetrying: false,
+                status: 'connecting' // connecting, live, warning, error
+            };
         });
         
         // FPS変更
         fpsSelect.addEventListener('change', (e) => {
             refreshRate = parseInt(e.target.value);
             stopAllStreams();
-            // エラーカウントリセット
-            Object.keys(errorCounts).forEach(key => errorCounts[key] = 0);
+            // 状態をリセット
+            Object.keys(cameraStates).forEach(key => {
+                cameraStates[key].consecutiveErrors = 0;
+                cameraStates[key].isRetrying = false;
+            });
             startAllStreams();
         });
         
+        // 改善された画像更新関数
         async function updateImage(cameraId, index) {
             if (!authToken) return;
+            
+            const state = cameraStates[index];
+            
+            // リトライ中はスキップ
+            if (state.isRetrying) return;
+            
+            // 最大リトライ回数に達している場合はスキップ
+            if (state.retryCount >= MAX_RETRIES) {
+                updateCameraStatus(index, 'error');
+                return;
+            }
             
             const loadingEl = document.getElementById(`loading-${index}`);
             const errorEl = document.getElementById(`error-${index}`);
             const imageEl = document.getElementById(`image-${index}`);
+            const statusEl = document.getElementById(`status-${index}`);
+            const retryEl = document.getElementById(`retry-${index}`);
+            const retryCountEl = document.getElementById(`retry-count-${index}`);
             
             try {
+                // タイムアウト付きfetch
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
+                
                 const response = await fetch(`/api/camera/image?id=${encodeURIComponent(cameraId)}`, {
-                    headers: { 'Authorization': `Bearer ${authToken}` }
+                    headers: { 'Authorization': `Bearer ${authToken}` },
+                    signal: controller.signal
                 });
+                
+                clearTimeout(timeoutId);
                 
                 if (response.status === 401) {
                     localStorage.removeItem('authToken');
@@ -498,7 +544,7 @@
                 }
                 
                 if (!response.ok) {
-                    throw new Error('Failed to fetch');
+                    throw new Error(`HTTP ${response.status}`);
                 }
                 
                 const blob = await response.blob();
@@ -507,41 +553,121 @@
                 imageEl.onload = () => {
                     loadingEl.style.display = 'none';
                     errorEl.classList.remove('show');
+                    retryEl.classList.remove('show');
                     imageEl.classList.add('show');
                     
-                    // 成功したらエラーカウントリセット
-                    errorCounts[index] = 0;
+                    // 成功時の処理
+                    state.consecutiveErrors = 0;
+                    state.totalErrors = 0;
+                    state.retryCount = 0;
+                    state.lastSuccessTime = Date.now();
+                    state.isRetrying = false;
+                    updateCameraStatus(index, 'live');
                     
                     URL.revokeObjectURL(imageUrl);
                 };
                 
                 imageEl.onerror = () => {
-                    errorCounts[index]++;
-                    if (errorCounts[index] >= MAX_ERRORS) {
-                        loadingEl.style.display = 'none';
-                        errorEl.classList.add('show');
-                    }
+                    handleImageError(index, cameraId);
                     URL.revokeObjectURL(imageUrl);
                 };
                 
                 imageEl.src = imageUrl;
                 
             } catch (error) {
-                console.error(`Camera ${index} error:`, error);
-                errorCounts[index]++;
+                console.error(`Camera ${index} error:`, error.name, error.message);
+                handleImageError(index, cameraId);
+            }
+        }
+        
+        // エラーハンドリング関数
+        function handleImageError(index, cameraId) {
+            const state = cameraStates[index];
+            state.consecutiveErrors++;
+            state.totalErrors++;
+            
+            const loadingEl = document.getElementById(`loading-${index}`);
+            const errorEl = document.getElementById(`error-${index}`);
+            const retryEl = document.getElementById(`retry-${index}`);
+            const retryCountEl = document.getElementById(`retry-count-${index}`);
+            
+            // 連続エラーが閾値を超えた場合
+            if (state.consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
+                state.retryCount++;
+                retryCountEl.textContent = state.retryCount;
                 
-                // 連続エラーが閾値を超えたらエラー表示
-                if (errorCounts[index] >= MAX_ERRORS) {
+                if (state.retryCount >= MAX_RETRIES) {
+                    // 最大リトライ回数に達した
                     loadingEl.style.display = 'none';
                     errorEl.classList.add('show');
+                    retryEl.classList.remove('show');
+                    updateCameraStatus(index, 'error');
+                } else {
+                    // リトライを試行
+                    updateCameraStatus(index, 'warning');
+                    retryEl.classList.add('show');
+                    state.isRetrying = true;
+                    
+                    setTimeout(() => {
+                        state.consecutiveErrors = 0;
+                        state.isRetrying = false;
+                        retryEl.classList.remove('show');
+                    }, RETRY_DELAY);
                 }
+            } else {
+                // まだ閾値に達していない
+                updateCameraStatus(index, 'warning');
+            }
+        }
+        
+        // カメラステータス更新
+        function updateCameraStatus(index, status) {
+            const statusEl = document.getElementById(`status-${index}`);
+            const state = cameraStates[index];
+            state.status = status;
+            
+            statusEl.className = 'camera-status';
+            if (status === 'warning') {
+                statusEl.classList.add('warning');
+            } else if (status === 'error') {
+                statusEl.classList.add('error');
+            }
+            
+            updateGlobalStatus();
+        }
+        
+        // グローバルステータス更新
+        function updateGlobalStatus() {
+            const statuses = Object.values(cameraStates).map(s => s.status);
+            const hasError = statuses.includes('error');
+            const hasWarning = statuses.includes('warning');
+            const allLive = statuses.every(s => s === 'live');
+            
+            globalStatus.className = 'status-dot';
+            
+            if (hasError) {
+                globalStatus.classList.add('error');
+                globalStatusText.textContent = 'CONNECTION ISSUES';
+            } else if (hasWarning) {
+                globalStatus.classList.add('warning');
+                globalStatusText.textContent = 'UNSTABLE';
+            } else if (allLive) {
+                globalStatusText.textContent = 'ALL LIVE';
+            } else {
+                globalStatusText.textContent = 'CONNECTING';
             }
         }
         
         function startStreaming(cameraId, index) {
+            // 初回即座に実行
             updateImage(cameraId, index);
-            const interval = setInterval(() => updateImage(cameraId, index), refreshRate);
-            intervals.push(interval);
+            
+            // インターバル設定（カメラごとに少しずつずらす）
+            const staggerDelay = index * (refreshRate / cameraIds.length);
+            setTimeout(() => {
+                const interval = setInterval(() => updateImage(cameraId, index), refreshRate);
+                intervals.push(interval);
+            }, staggerDelay);
         }
         
         function startAllStreams() {
@@ -553,65 +679,42 @@
             intervals = [];
         }
 
-               function removeCamera(index, cameraId) {
-            // インターバルを停止
+        function removeCamera(index, cameraId) {
             if (intervals[index]) {
                 clearInterval(intervals[index]);
                 intervals[index] = null;
             }
             
-            // カメラIDと名前の配列から削除
             const idIndex = cameraIds.indexOf(cameraId);
             if (idIndex > -1) {
                 cameraIds.splice(idIndex, 1);
                 cameraNames.splice(idIndex, 1);
             }
             
-            // DOM要素を削除
             const view = document.querySelector(`[data-index="${index}"]`);
             if (view) {
                 view.remove();
             }
             
-            // エラーカウントを削除
-            delete errorCounts[index];
+            delete cameraStates[index];
             
-            // カメラが0になったらインデックスページに戻る
             if (cameraIds.length === 0) {
                 window.location.href = 'index.html';
                 return;
             }
             
-            // グリッドレイアウトを更新
             updateGridLayout();
-            
-            // タイトルを更新
             titleElement.textContent = `${cameraIds.length} CAMERA VIEW`;
         }
         
         function updateGridLayout() {
             const count = cameraIds.length;
-            gridContainer.className = 'grid-container';
-            
-            if (count === 1) {
-                gridContainer.classList.add('grid-1');
-            } else if (count === 2) {
-                gridContainer.classList.add('grid-2');
-            } else if (count === 3) {
-                gridContainer.classList.add('grid-3');
-            } else if (count === 4) {
-                gridContainer.classList.add('grid-4');
-            } else if (count === 5) {
-                gridContainer.classList.add('grid-5');
-            } else if (count === 6) {
-                gridContainer.classList.add('grid-6');
-            } else if (count === 7) {
-                gridContainer.classList.add('grid-7');
-            } else if (count === 8) {
-                gridContainer.classList.add('grid-8');
-            } else {
-                gridContainer.classList.add('grid-9');
-            }
+            const gridClass = count <= 1 ? 'grid-1' :
+                            count === 2 ? 'grid-2' :
+                            count <= 4 ? 'grid-4' :
+                            count <= 6 ? 'grid-6' :
+                            'grid-9';
+            gridContainer.className = `grid-container ${gridClass}`;
         }
         
         if (cameraIds.length > 0 && authToken) {
