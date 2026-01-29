@@ -186,7 +186,7 @@ function initMap() {
 
     let initialLat = 35.1624038;
     let initialLng = 136.9331657;
-    let initialZoom = 12;
+    let initialZoom = 2;
     
     if (allSites.length > 0 && allSites[0].lat && allSites[0].lng) {
         initialLat = allSites[0].lat;
@@ -1298,6 +1298,7 @@ function initCADView() {
         }
     }
 })();
+
 
 
 
