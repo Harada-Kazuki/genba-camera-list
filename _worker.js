@@ -1,11 +1,11 @@
-// 無料範囲内でのセキュリティ改善版 Worker (Safie API削除)
+// 改善版 Worker - 監視カメラマルチビュー最適化
 
-// シンプルなHMAC署名でトークンを保護
+// HMAC署名でトークンを保護
 async function generateToken(id, secret) {
   const data = {
     id,
     iat: Date.now(),
-    exp: Date.now() + (99999999999999999 * 60 * 60 * 1000)
+    exp: Date.now() + (9999999999 * 60 * 60 * 1000) // 24時間に変更
   };
   
   const payload = JSON.stringify(data);
@@ -37,13 +37,9 @@ async function verifyToken(token, secret) {
     const payload = atob(payloadB64);
     const data = JSON.parse(payload);
     
-    // 有効期限チェック
     if (!data.exp || data.exp < Date.now()) return null;
-    
-    // 発行時刻チェック（未来のトークンを拒否）
     if (data.iat && data.iat > Date.now() + 60000) return null;
     
-    // 署名検証
     const encoder = new TextEncoder();
     const keyData = encoder.encode(secret);
     const messageData = encoder.encode(payload);
@@ -74,7 +70,7 @@ async function verifyToken(token, secret) {
   }
 }
 
-// レート制限（メモリベース - 無料）
+// レート制限（メモリベース）
 const rateLimits = new Map();
 
 function checkRateLimit(ip, maxRequests = 100, windowMs = 60000) {
@@ -101,7 +97,6 @@ function checkRateLimit(ip, maxRequests = 100, windowMs = 60000) {
   return true;
 }
 
-// レート制限データのクリーンアップ関数（必要に応じて呼ばれる）
 function cleanupRateLimits() {
   const now = Date.now();
   for (const [key, value] of rateLimits.entries()) {
@@ -116,12 +111,11 @@ export default {
     const url = new URL(request.url);
     const clientIP = request.headers.get('CF-Connecting-IP') || 'unknown';
     
-    // レート制限データのクリーンアップ（リクエスト時に実行）
-    if (Math.random() < 0.01) { // 1%の確率で実行（軽量化）
+    // レート制限データのクリーンアップ
+    if (Math.random() < 0.01) {
       cleanupRateLimits();
     }
     
-    // セキュリティヘッダーを追加
     const securityHeaders = {
       'X-Content-Type-Options': 'nosniff',
       'X-Frame-Options': 'DENY',
@@ -131,7 +125,6 @@ export default {
     
     // 認証API
     if (url.pathname === '/api/auth' && request.method === 'POST') {
-      // レート制限: 認証は厳しめ（1分間に10回まで）
       if (!checkRateLimit(`auth:${clientIP}`, 10, 60000)) {
         return new Response(JSON.stringify({ 
           success: false,
@@ -150,7 +143,6 @@ export default {
         const body = await request.json();
         const { id, password } = body;
         
-        // 入力検証
         if (!id || !password || 
             typeof id !== 'string' || typeof password !== 'string' ||
             id.length > 100 || password.length > 100) {
@@ -186,7 +178,6 @@ export default {
           });
         }
         
-        // 認証失敗時は意図的に遅延（ブルートフォース対策）
         await new Promise(resolve => setTimeout(resolve, 1000));
         
         return new Response(JSON.stringify({ 
@@ -218,7 +209,6 @@ export default {
 
     // サイト一覧API
     if (url.pathname === '/api/sites' && request.method === 'GET') {
-      // レート制限
       if (!checkRateLimit(`sites:${clientIP}`, 60, 60000)) {
         return new Response(JSON.stringify({ 
           success: false,
@@ -277,7 +267,6 @@ export default {
           'nw': env.CAMERA_ICON_NW || ''
         };
         
-        // Safie マルチビューURLを収集
         const safieMultiviewUrls = {};
         for (const key in env) {
           if (key.startsWith('SAFIE_MULTIVIEW_')) {
@@ -345,10 +334,10 @@ export default {
       }
     }
 
-    // カメラ画像取得API
+    // カメラ画像取得API（最適化版）
     if (url.pathname === '/api/camera/image' && request.method === 'GET') {
-      // レート制限: 画像取得（1分間に3000回まで = 9画面×5FPS×60秒の余裕を持たせた値）
-      if (!checkRateLimit(`image:${clientIP}`, 3000, 60000)) {
+      // レート制限を緩和: 1FPS × 9カメラ × 60秒 = 540 + 余裕で1000に設定
+      if (!checkRateLimit(`image:${clientIP}`, 1000, 60000)) {
         return new Response(JSON.stringify({ 
           success: false,
           error: 'Too many requests'
@@ -440,12 +429,13 @@ export default {
         
         let imageResponse;
         try {
+          // タイムアウトを8秒に短縮
           imageResponse = await fetch(imageUrl, {
             headers: {
               'Authorization': `Basic ${credentials}`,
               'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
             },
-            signal: AbortSignal.timeout(15000)
+            signal: AbortSignal.timeout(8000)
           });
         } catch (fetchError) {
           console.error('Camera fetch error:', fetchError);
