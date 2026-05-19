@@ -1,0 +1,4 @@
+name = "genba-camera-list"
+compatibility_date = "2025-05-01"
+compatibility_flags = ["assets_navigation_has_no_effect"]
+pages_build_output_dir = "./"
