@@ -123,6 +123,23 @@ export default {
       'Referrer-Policy': 'strict-origin-when-cross-origin'
     };
     
+    // ヘルスチェック - ワーカーが動作しているかの確認用
+    if (url.pathname === '/api/health') {
+      return new Response(JSON.stringify({
+        status: 'ok',
+        worker: 'running',
+        method: request.method,
+        pathname: url.pathname,
+        timestamp: new Date().toISOString()
+      }), {
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'no-store',
+          ...securityHeaders
+        }
+      });
+    }
+
     // 認証API
     if (url.pathname === '/api/auth' && request.method === 'POST') {
       if (!checkRateLimit(`auth:${clientIP}`, 10, 60000)) {
