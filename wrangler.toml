@@ -1,6 +1,8 @@
 name = "genba-camera-list"
 compatibility_date = "2025-05-01"
 main = "worker.js"
+# ダッシュボードで設定した環境変数（SITE_* など）を wrangler deploy で消さない
+keep_vars = true
 
 [assets]
 directory = "./public"
