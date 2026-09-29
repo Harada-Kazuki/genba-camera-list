@@ -654,7 +654,7 @@ function applyZoom() {
 
             if (info.state === 'live') {
                 errorElement.classList.remove('show');
-                statusText.textContent = 'LIVE';
+                statusText.textContent = info.mode === 'stream' ? 'LIVE · STREAM' : 'LIVE · SNAPSHOT';
             } else if (info.state === 'connecting') {
                 statusText.textContent = 'CONNECTING';
             } else if (info.state === 'warning') {
@@ -681,6 +681,8 @@ function applyZoom() {
             feed = new CameraFeed({
                 cameraId,
                 token: authToken,
+                // ?mode=poll で動画ストリームを使わず静止画のみで取得
+                mode: urlParams.get('mode') === 'poll' ? 'poll' : 'auto',
                 interval: refreshRate,
                 imageEl: cameraImage,
                 onStatus: renderStatus,

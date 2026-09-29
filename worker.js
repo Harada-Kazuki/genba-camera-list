@@ -102,22 +102,126 @@ const sizeUnsupportedHosts = new Set();
 
 const CAMERA_TIMEOUT = 7000;
 
-async function fetchCameraImage(cameraHost, credentials, size) {
-  // size はホワイトリスト済み。カメラ側が %3A を解釈しない可能性があるのでエンコードしない
-  let imageUrl = `http://${cameraHost}/-wvhttp-01-/image.cgi?seq=${Math.random()}`;
-  if (size) imageUrl += `&v=jpg:${size}`;
-
-  return fetch(imageUrl, {
+function jsonResponse(status, body, securityHeaders, extraHeaders = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
     headers: {
-      'Authorization': `Basic ${credentials}`,
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-    },
-    signal: AbortSignal.timeout(CAMERA_TIMEOUT)
+      'Content-Type': 'application/json',
+      ...extraHeaders,
+      ...securityHeaders
+    }
   });
+}
+
+// 認証・カメラID・レート制限を確認して接続先カメラを返す（NGなら response を返す）
+async function resolveCamera(request, env, url, clientIP, kind, maxPerMinute, securityHeaders) {
+  const authHeader = request.headers.get('Authorization');
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return { response: jsonResponse(401, { success: false, error: 'No authorization header' }, securityHeaders) };
+  }
+  
+  const TOKEN_SECRET = env.TOKEN_SECRET || 'default-secret-change-this';
+  const decoded = await verifyToken(authHeader.substring(7), TOKEN_SECRET);
+  if (!decoded) {
+    return { response: jsonResponse(401, { success: false, error: 'Token expired' }, securityHeaders) };
+  }
+  
+  const cameraId = url.searchParams.get('id');
+  if (!cameraId || cameraId.length > 100) {
+    return { response: jsonResponse(400, { error: 'Invalid camera ID' }, securityHeaders) };
+  }
+  
+  // IP全体で制限すると、カメラ台数が多いマルチビューや同じ回線の複数端末で
+  // 全カメラが一斉に429になるため、カメラごとに制限する
+  if (!checkRateLimit(`${kind}:${clientIP}:${cameraId}`, maxPerMinute, 60000)) {
+    return { response: jsonResponse(429, { success: false, error: 'Too many requests' }, securityHeaders, { 'Retry-After': '5' }) };
+  }
+  
+  let cameraUser = null;
+  let cameraPassword = null;
+  let cameraHost = null;
+  let index = 1;
+  
+  while (env[`SITE_${index}_NAME`]) {
+    if (env[`SITE_${index}_ID`] === cameraId) {
+      cameraUser = env[`SITE_${index}_CAMERA_USER`];
+      cameraPassword = env[`SITE_${index}_CAMERA_PASSWORD`];
+      cameraHost = env[`SITE_${index}_CAMERA_HOST`];
+      break;
+    }
+    index++;
+  }
+  
+  if (!cameraUser || !cameraPassword || !cameraHost) {
+    return { response: jsonResponse(404, { error: 'Camera not found or is Safie camera (use external link)' }, securityHeaders) };
+  }
+  
+  const requestedSize = url.searchParams.get('size') || '';
+  const size = ALLOWED_IMAGE_SIZES.has(requestedSize) && !sizeUnsupportedHosts.has(cameraHost)
+    ? requestedSize
+    : '';
+  
+  return {
+    cameraId,
+    cameraHost,
+    credentials: btoa(`${cameraUser}:${cameraPassword}`),
+    size
+  };
+}
+
+// 応答ヘッダーが届くまでを CAMERA_TIMEOUT で打ち切る（ストリームは本体が流れ続けるため本体には掛けない）
+async function fetchCamera(camera, path) {
+  const controller = new AbortController();
+  const timer = setTimeout(
+    () => controller.abort(new DOMException('Camera did not respond', 'TimeoutError')),
+    CAMERA_TIMEOUT
+  );
+  try {
+    return await fetch(`http://${camera.cameraHost}/-wvhttp-01-/${path}`, {
+      headers: {
+        'Authorization': `Basic ${camera.credentials}`,
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+      },
+      signal: controller.signal
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// サイズ指定を受け付けないカメラは指定なしで取り直す（認証エラーやカメラ側の障害は除く）
+// buildPath の size はホワイトリスト済み。カメラ側が %3A を解釈しない可能性があるのでエンコードしない
+async function fetchCameraWithSizeFallback(camera, buildPath, isExpected) {
+  const response = await fetchCamera(camera, buildPath(camera.size));
+  const status = response.status;
+  if (!camera.size || isExpected(response) || status >= 500 || status === 401 || status === 403) {
+    return response;
+  }
+  
+  if (response.body) await response.body.cancel();
+  const retry = await fetchCamera(camera, buildPath(''));
+  if (isExpected(retry)) {
+    console.warn(`Camera ${camera.cameraId} rejected size ${camera.size} (${status}), falling back`);
+    sizeUnsupportedHosts.add(camera.cameraHost);
+  }
+  return retry;
+}
+
+function cameraFetchError(error, cameraId, securityHeaders) {
+  const isTimeout = error.name === 'TimeoutError';
+  console.error('Camera fetch error:', cameraId, error.name, error.message);
+  return jsonResponse(isTimeout ? 504 : 502, {
+    error: 'Failed to connect to camera',
+    message: isTimeout ? 'Connection timeout' : 'Network error'
+  }, securityHeaders);
 }
 
 function isImageResponse(response) {
   return response.ok && (response.headers.get('Content-Type') || 'image/jpeg').startsWith('image/');
+}
+
+function isStreamResponse(response) {
+  return response.ok && (response.headers.get('Content-Type') || '').startsWith('multipart/');
 }
 
 function cleanupRateLimits() {
@@ -374,141 +478,31 @@ export default {
       }
     }
 
-    // カメラ画像取得API（最適化版）
+    // カメラ画像取得API（静止画1枚）
     if (url.pathname === '/api/camera/image' && request.method === 'GET') {
       try {
-        const authHeader = request.headers.get('Authorization');
-        if (!authHeader || !authHeader.startsWith('Bearer ')) {
-          return new Response(JSON.stringify({ 
-            success: false,
-            error: 'No authorization header'
-          }), {
-            status: 401,
-            headers: { 
-              'Content-Type': 'application/json',
-              ...securityHeaders
-            }
-          });
-        }
-        
-        const token = authHeader.substring(7);
-        const TOKEN_SECRET = env.TOKEN_SECRET || 'default-secret-change-this';
-        const decoded = await verifyToken(token, TOKEN_SECRET);
-        
-        if (!decoded) {
-          return new Response(JSON.stringify({ 
-            success: false,
-            error: 'Token expired'
-          }), {
-            status: 401,
-            headers: { 
-              'Content-Type': 'application/json',
-              ...securityHeaders
-            }
-          });
-        }
-        
-        const cameraId = url.searchParams.get('id');
-        if (!cameraId || typeof cameraId !== 'string' || cameraId.length > 100) {
-          return new Response(JSON.stringify({
-            error: 'Invalid camera ID'
-          }), { 
-            status: 400,
-            headers: { 
-              'Content-Type': 'application/json',
-              ...securityHeaders
-            }
-          });
-        }
-        
-        // IP全体で制限すると、カメラ台数が多いマルチビューや同じ回線の複数端末で
-        // 全カメラが一斉に429になるため、カメラごとに制限する（最大20枚/秒）
-        if (!checkRateLimit(`image:${clientIP}:${cameraId}`, 1200, 60000)) {
-          return new Response(JSON.stringify({ 
-            success: false,
-            error: 'Too many requests'
-          }), {
-            status: 429,
-            headers: { 
-              'Content-Type': 'application/json',
-              'Retry-After': '5',
-              ...securityHeaders
-            }
-          });
-        }
-        
-        let cameraUser = null;
-        let cameraPassword = null;
-        let cameraHost = null;
-        let index = 1;
-        
-        while (env[`SITE_${index}_NAME`]) {
-          if (env[`SITE_${index}_ID`] === cameraId) {
-            cameraUser = env[`SITE_${index}_CAMERA_USER`];
-            cameraPassword = env[`SITE_${index}_CAMERA_PASSWORD`];
-            cameraHost = env[`SITE_${index}_CAMERA_HOST`];
-            break;
-          }
-          index++;
-        }
-        
-        if (!cameraUser || !cameraPassword || !cameraHost) {
-          return new Response(JSON.stringify({
-            error: 'Camera not found or is Safie camera (use external link)'
-          }), { 
-            status: 404,
-            headers: { 
-              'Content-Type': 'application/json',
-              ...securityHeaders
-            }
-          });
-        }
-        
-        const credentials = btoa(`${cameraUser}:${cameraPassword}`);
-        const requestedSize = url.searchParams.get('size') || '';
-        const size = ALLOWED_IMAGE_SIZES.has(requestedSize) && !sizeUnsupportedHosts.has(cameraHost)
-          ? requestedSize
-          : '';
+        // 最大20枚/秒/カメラ
+        const camera = await resolveCamera(request, env, url, clientIP, 'image', 1200, securityHeaders);
+        if (camera.response) return camera.response;
         
         let imageResponse;
         try {
-          imageResponse = await fetchCameraImage(cameraHost, credentials, size);
-          
-          // サイズ指定を受け付けないカメラは指定なしで取り直す（認証エラーやカメラ側の障害は除く）
-          const status = imageResponse.status;
-          if (size && !isImageResponse(imageResponse) && status < 500 && status !== 401 && status !== 403) {
-            console.warn(`Camera ${cameraId} rejected size ${size} (${status}), falling back`);
-            sizeUnsupportedHosts.add(cameraHost);
-            if (imageResponse.body) await imageResponse.body.cancel();
-            imageResponse = await fetchCameraImage(cameraHost, credentials, '');
-          }
+          imageResponse = await fetchCameraWithSizeFallback(
+            camera,
+            size => `image.cgi?seq=${Math.random()}${size ? `&v=jpg:${size}` : ''}`,
+            isImageResponse
+          );
         } catch (fetchError) {
-          const isTimeout = fetchError.name === 'TimeoutError';
-          console.error('Camera fetch error:', cameraId, fetchError.name, fetchError.message);
-          return new Response(JSON.stringify({
-            error: 'Failed to connect to camera',
-            message: isTimeout ? 'Connection timeout' : 'Network error'
-          }), { 
-            status: isTimeout ? 504 : 502,
-            headers: { 
-              'Content-Type': 'application/json',
-              ...securityHeaders
-            }
-          });
+          return cameraFetchError(fetchError, camera.cameraId, securityHeaders);
         }
         
         if (!isImageResponse(imageResponse)) {
-          console.error('Camera error:', cameraId, imageResponse.status, imageResponse.headers.get('Content-Type'));
-          return new Response(JSON.stringify({
+          console.error('Camera error:', camera.cameraId, imageResponse.status, imageResponse.headers.get('Content-Type'));
+          if (imageResponse.body) await imageResponse.body.cancel();
+          return jsonResponse(502, {
             error: 'Camera returned error',
             status: imageResponse.status
-          }), { 
-            status: 502,
-            headers: { 
-              'Content-Type': 'application/json',
-              ...securityHeaders
-            }
-          });
+          }, securityHeaders);
         }
         
         return new Response(imageResponse.body, {
@@ -523,16 +517,69 @@ export default {
         
       } catch (e) {
         console.error('Image API error:', e);
-        return new Response(JSON.stringify({
+        return jsonResponse(500, {
           error: 'Internal server error',
           message: 'Failed to process request'
-        }), { 
-          status: 500,
-          headers: { 
-            'Content-Type': 'application/json',
+        }, securityHeaders);
+      }
+    }
+    
+    // カメラ動画ストリームAPI（MJPEG）
+    // カメラの応答をそのまま流すだけなので、接続中ずっと流れていても Worker のリクエストは1回分
+    if (url.pathname === '/api/camera/stream' && request.method === 'GET') {
+      // 環境変数 CAMERA_STREAM=off で無効化（ブラウザ側は自動で静止画に切り替わる）
+      if (env.CAMERA_STREAM === 'off') {
+        return jsonResponse(501, { error: 'Streaming disabled' }, securityHeaders);
+      }
+      
+      try {
+        // 再接続用なので少なめ
+        const camera = await resolveCamera(request, env, url, clientIP, 'stream', 120, securityHeaders);
+        if (camera.response) return camera.response;
+        
+        const fps = parseInt(url.searchParams.get('fps'), 10);
+        if (!(fps >= 1 && fps <= 30)) {
+          return jsonResponse(400, { error: 'Invalid fps' }, securityHeaders);
+        }
+        
+        let streamResponse;
+        try {
+          // v=jpg:<サイズ>:<画質>:<フレームレート×1000>（画質は空欄でカメラの設定値）
+          streamResponse = await fetchCameraWithSizeFallback(
+            camera,
+            size => `video.cgi?v=jpg:${size}::${fps * 1000}`,
+            isStreamResponse
+          );
+        } catch (fetchError) {
+          return cameraFetchError(fetchError, camera.cameraId, securityHeaders);
+        }
+        
+        if (!isStreamResponse(streamResponse)) {
+          const status = streamResponse.status;
+          console.error('Camera stream error:', camera.cameraId, status, streamResponse.headers.get('Content-Type'));
+          if (streamResponse.body) await streamResponse.body.cancel();
+          // カメラが動画に応じない場合は 501 を返し、ブラウザ側で静止画に切り替えさせる
+          const unsupported = status < 500 && status !== 401 && status !== 403;
+          return jsonResponse(unsupported ? 501 : 502, {
+            error: unsupported ? 'Stream not supported by camera' : 'Camera returned error',
+            status
+          }, securityHeaders);
+        }
+        
+        return new Response(streamResponse.body, {
+          headers: {
+            'Content-Type': streamResponse.headers.get('Content-Type'),
+            'Cache-Control': 'no-store, no-transform',
             ...securityHeaders
           }
         });
+        
+      } catch (e) {
+        console.error('Stream API error:', e);
+        return jsonResponse(500, {
+          error: 'Internal server error',
+          message: 'Failed to process request'
+        }, securityHeaders);
       }
     }
     
