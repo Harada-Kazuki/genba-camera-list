@@ -110,7 +110,7 @@ const knowledgeBase = {
 
 画面上部の「SEARCH LOCATION...」にカメラ名の一部を入力すると、一覧・CAMERA LIST が絞り込まれます。
 
-- 例:「新須崎」「05」「Yokkaichi」
+- 例:「新須崎」「東ON」「Yokkaichi」
 - 検索中は CAMERA LIST のグループが自動で開きます
 - ✕ または文字を消すと元に戻ります`,
         actions: ['map', 'list']
@@ -121,7 +121,7 @@ const knowledgeBase = {
         answer: `**CAD View（現場の平面図）**
 
 1. マップ左上の「CAD View」をクリック
-2. 平面図の上にカメラの位置と番号（例: 05）が表示されます
+2. 平面図の上にカメラの位置と名前（例: 東ON4）が表示されます
 
 **操作:**
 - ホイールで拡大・縮小、ドラッグで移動、右上のボタンでリセット・全画面
@@ -158,7 +158,7 @@ const knowledgeBase = {
         keywords: ['グループ', 'group', '現場ごと', 'まとまって', '数字の丸', 'クラスタ'],
         answer: `**グループ（現場ごとのまとまり）**
 
-カメラ名の「_」より前（例: 新須崎橋_05 → 新須崎橋）が同じカメラは1つのグループになります。
+カメラ名の「_」より前（例: 新須崎_東ON4 → 新須崎）が同じカメラは1つのグループになります。
 
 - 地図を縮小すると数字入りの丸にまとまり、クリックで一覧と「SELECT ALL」
 - CAMERA LIST ではグループごとに開閉でき、「+ ALL」でまとめて選択`,
@@ -269,9 +269,20 @@ function findGroup(q, groups) {
     return best;
 }
 
+function escapeRegExp(text) {
+    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 function findCameras(q, sites, groupName, groups) {
     const exact = sites.filter(site => q.includes(normalize(site.name)));
     if (exact.length) return exact;
+    // 「東ON7はどこ？」のように「_」より後ろの名前だけで呼ばれた場合（東ON1 が 東ON12 に当たらないよう数字の続きは除く）
+    const pool = groupName ? groups.get(groupName) : sites;
+    const byShortName = pool.filter(site => {
+        const short = site.name.includes('_') ? normalize(site.name.split('_').slice(1).join('_')) : '';
+        return short.length >= 2 && /\D/.test(short) && new RegExp(`${escapeRegExp(short)}(?!\\d)`).test(q);
+    });
+    if (byShortName.length) return byShortName;
     if (!groupName) return [];
     // 「新須崎の5番」「05と06」のような番号指定
     const numbers = [...q.matchAll(/(\d{1,3})\s*(番|号|台目)?/g)].map(m => parseInt(m[1], 10));
@@ -317,7 +328,7 @@ function localIntent(question) {
     const wantsSelect = /(選択|選んで|えらんで|選ぶ|追加|入れて|チェック)/.test(q);
     const wantsOpen = /(マルチビュー|開いて|ひらいて|開く|見せて|映して|表示して|見たい)/.test(q);
 
-    // 1台だけ開く（「新須崎の05を見せて」）
+    // 1台だけ開く（「東ON4を見せて」）
     if (!isHowTo && wantsOpen && !wantsSelect && !/マルチ/.test(q) && targets.length === 1) {
         return { text: `${targets[0].name} を開くボタンです。`, buttons: [{ type: 'open_camera', id: targets[0].id }] };
     }
@@ -510,7 +521,7 @@ const FALLBACK_TEXT = `すみません、うまく答えられませんでした
 
 次のような質問ができます:
 ・「新須崎を全部選んで」「選択を解除して」
-・「新須崎の05はどこ？」「アクティブなカメラは？」
+・「東ON4はどこ？」「アクティブなカメラは？」
 ・「マルチビューの並び方を変えたい」「全カメラが赤くなる」`;
 
 function localAnswer(question) {

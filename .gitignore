@@ -5,3 +5,5 @@ cloudflare-vars-restore.json
 *.backup
 node_modules/
 .wrangler/
+# カメラ設定の一括登録用ファイル（パスワードを含むためコミットしない）
+*-vars.json
