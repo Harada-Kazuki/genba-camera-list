@@ -51,7 +51,7 @@ const knowledgeBase = {
 - CAMERA LIST 上部の「**CLEAR**」で選択をすべて解除
 - 最大30台まで。選択はブラウザに保存され、戻ってきても残ります
 
-💬 ここで「新須崎を全部選んで」「選択を解除して」と話しかけても操作できます`,
+💬 ここで「新洲崎を全部選んで」「選択を解除して」と話しかけても操作できます`,
         actions: ['multiview', 'group']
     },
     multiview: {
@@ -111,7 +111,7 @@ const knowledgeBase = {
 
 画面上部の「SEARCH LOCATION...」にカメラ名の一部を入力すると、一覧・CAMERA LIST が絞り込まれます。
 
-- 例:「新須崎」「東ON」「Yokkaichi」
+- 例:「新洲崎」「東ON」「Yokkaichi」
 - 検索中は CAMERA LIST のグループが自動で開きます
 - ✕ または文字を消すと元に戻ります`,
         actions: ['map', 'list']
@@ -161,7 +161,7 @@ const knowledgeBase = {
         keywords: ['グループ', 'group', '現場ごと', 'まとまって', '数字の丸', 'クラスタ'],
         answer: `**グループ（現場ごとのまとまり）**
 
-カメラ名の「_」より前（例: 新須崎_東ON4 → 新須崎）が同じカメラは1つのグループになります。
+カメラ名の「_」より前（例: 新洲崎_東ON4 → 新洲崎）が同じカメラは1つのグループになります。
 
 - 地図を縮小すると数字入りの丸にまとまり、クリックで一覧と「SELECT ALL」
 - CAMERA LIST ではグループごとに開閉でき、「+ ALL」でまとめて選択`,
@@ -217,8 +217,9 @@ const knowledgeBase = {
 
 const HOW_TO_PATTERN = /(方法|やり方|どうやって|どうすれ|どうしたら|仕方|とは|って何|ってなに|使い方|教えて|できる[?？]?$|できますか)/;
 
+// 「新須崎」は「新洲崎」の表記ゆれとして扱う
 function normalize(text) {
-    return text.normalize('NFKC').toLowerCase();
+    return text.normalize('NFKC').toLowerCase().replace(/須崎/g, '洲崎');
 }
 
 function findTopic(question) {
@@ -255,7 +256,7 @@ function groupsOf(sites) {
     return groups;
 }
 
-// 「新須崎」→「新須崎橋」のように、グループ名の先頭部分が質問に含まれていれば一致とみなす
+// 「新洲崎」→「新洲崎橋」のように、グループ名の先頭部分が質問に含まれていれば一致とみなす
 function findGroup(q, groups) {
     let best = null;
     let bestLength = 0;
@@ -288,7 +289,7 @@ function findCameras(q, sites, groupName, groups) {
     });
     if (byShortName.length) return byShortName;
     if (!groupName) return [];
-    // 「新須崎の5番」「05と06」のような番号指定
+    // 「新洲崎の5番」「05と06」のような番号指定
     const numbers = [...q.matchAll(/(\d{1,3})\s*(番|号|台目)?/g)].map(m => parseInt(m[1], 10));
     if (!numbers.length) return [];
     return groups.get(groupName).filter(site => {
@@ -524,7 +525,7 @@ function addAssistantMessage(text, topics, buttons, note) {
 const FALLBACK_TEXT = `すみません、うまく答えられませんでした。
 
 次のような質問ができます:
-・「新須崎を全部選んで」「選択を解除して」
+・「新洲崎を全部選んで」「選択を解除して」
 ・「東ON4はどこ？」「アクティブなカメラは？」
 ・「マルチビューの並び方を変えたい」「全カメラが赤くなる」`;
 

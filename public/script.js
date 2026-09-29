@@ -30,9 +30,14 @@ function isSelected(cameraId) {
     return selectedCameras.some(cam => cam.id === cameraId);
 }
 
+// 検索語（「新須崎」のような表記ゆれも「新洲崎」として探す）
+function searchTerm() {
+    return document.getElementById('searchInput').value.toLowerCase().replace(/須崎/g, '洲崎');
+}
+
 function filteredSites() {
-    const searchTerm = document.getElementById('searchInput').value.toLowerCase();
-    return allSites.filter(site => site.name.toLowerCase().includes(searchTerm));
+    const term = searchTerm();
+    return allSites.filter(site => site.name.toLowerCase().includes(term));
 }
 
 // 選択が変わったら保存し、一覧・サイドバー・マップ・CADの表示をまとめて更新する
@@ -721,7 +726,7 @@ function renderSidebar() {
     const sidebarList = document.getElementById('sidebarList');
     if (!sidebarList) return;
     
-    const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+    const searching = searchTerm() !== '';
     const filtered = filteredSites();
     
     // グループ化
@@ -743,7 +748,7 @@ function renderSidebar() {
         const allSelected = selectable.length > 0 && selectedCount >= selectable.length;
         
         // 検索中は結果が隠れないようにグループを開く
-        const isOpen = searchTerm !== '' || sidebarGroupStates[groupName] || false;
+        const isOpen = searching || sidebarGroupStates[groupName] || false;
         const displayStyle = isOpen ? 'block' : 'none';
         const iconText = isOpen ? '▲' : '▼';
         
@@ -1258,7 +1263,7 @@ function initCADView() {
                 </div>
             </div>
             <div class="cad-info">
-                <div class="cad-info-text">新須崎橋現場平面図</div>
+                <div class="cad-info-text">新洲崎橋現場平面図</div>
             </div>
         </div>
     `;
@@ -1334,7 +1339,7 @@ function initCADView() {
         marker.style.left = `${x}%`;
         marker.style.top = `${y}%`;
         
-        // 図面上では名前の末尾（例: 新須崎橋_05 → 05）を常に表示して見分けやすくする
+        // 図面上では名前の末尾（例: 新洲崎_東ON4 → 東ON4）を常に表示して見分けやすくする
         const shortName = site.name.includes('_') ? site.name.split('_').slice(1).join('_') : site.name;
         marker.innerHTML = `
             <div class="cad-marker-icon">
