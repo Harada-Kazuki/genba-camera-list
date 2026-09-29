@@ -8,6 +8,95 @@ let safieMultiviewUrls = {};
 let currentZoomLevel = 0;
 let mapEventListenersAttached = false;
 let sidebarGroupStates = {};
+let sitesViewReady = false;
+let mapNeedsFit = false;
+// CAD表示中にサイドバーから選んだカメラを図面上で示す（initCADView で設定）
+let focusCadCamera = null;
+
+const MAX_SELECTION = 30;
+const MAP_VIEW_KEY = 'mapView';
+const MAP_MODE_KEY = 'mapMode';
+
+function getGroupName(site) {
+    return site.name.split('_')[0];
+}
+
+function canSelect(site) {
+    if (site.redirectUrl && site.redirectUrl.trim() !== '') return false;
+    return site.isSafie ? !!site.url : true;
+}
+
+function isSelected(cameraId) {
+    return selectedCameras.some(cam => cam.id === cameraId);
+}
+
+function filteredSites() {
+    const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+    return allSites.filter(site => site.name.toLowerCase().includes(searchTerm));
+}
+
+// 選択が変わったら保存し、一覧・サイドバー・マップ・CADの表示をまとめて更新する
+function onSelectionChanged() {
+    SelectionStore.save(selectedCameras);
+    renderSites(filteredSites());
+    renderSidebar();
+    updateMultiViewButton();
+    updateMarkerSelection();
+}
+
+function updateMarkerSelection() {
+    document.querySelectorAll('.custom-camera-marker[data-camera-id], .cad-marker[data-camera-id]').forEach(el => {
+        el.classList.toggle('is-selected', isSelected(el.dataset.cameraId));
+    });
+    document.querySelectorAll('.custom-group-marker[data-group]').forEach(el => {
+        const count = allSites.filter(site => getGroupName(site) === el.dataset.group && isSelected(site.id)).length;
+        const badge = el.querySelector('.group-selected-badge');
+        if (badge) {
+            badge.textContent = `✓ ${count}`;
+            badge.style.display = count > 0 ? '' : 'none';
+        }
+    });
+    // 開いているポップアップのボタン表示も合わせる
+    document.querySelectorAll('.group-camera-list[id^="groupCameraList-"]').forEach(list => {
+        updateGroupPopupButtons(list.id.replace('groupCameraList-', ''));
+    });
+    markers.forEach(({ marker, site }) => {
+        if (!site.isGroup && marker.isPopupOpen()) updateMarkerPopupContent(site.id, marker);
+    });
+}
+
+// グループ内の選択できるカメラを全選択。すでに全部選択済みなら全解除
+function toggleGroupSelection(groupName, sites) {
+    const selectable = sites.filter(canSelect);
+    if (selectable.length === 0) return;
+
+    if (selectable.every(site => isSelected(site.id))) {
+        selectedCameras = selectedCameras.filter(cam => !selectable.some(site => site.id === cam.id));
+        showToast(`${groupName}: 選択を解除しました`);
+    } else {
+        let added = 0;
+        let skipped = 0;
+        selectable.forEach(site => {
+            if (isSelected(site.id)) return;
+            if (selectedCameras.length >= MAX_SELECTION) {
+                skipped++;
+                return;
+            }
+            selectedCameras.push({ id: site.id, name: site.name, isSafie: site.isSafie });
+            added++;
+        });
+        showToast(skipped > 0
+            ? `${groupName}: ${added}台を選択（上限${MAX_SELECTION}台のため${skipped}台は未選択）`
+            : `${groupName}: ${added}台を選択しました`);
+    }
+    onSelectionChanged();
+}
+
+function clearSelection() {
+    selectedCameras = [];
+    onSelectionChanged();
+    showToast('選択をすべて解除しました');
+}
 
 function saveToken(token) {
     localStorage.setItem('authToken', token);
@@ -84,9 +173,17 @@ async function loadSites() {
             allSites = data.sites;
             cameraDirectionImages = data.cameraDirectionImages || {};
             safieMultiviewUrls = data.safieMultiviewUrls || {};
+            // 前回の選択を復元（なくなったカメラは除く）
+            selectedCameras = SelectionStore.load()
+                .map(cam => allSites.find(site => site.id === cam.id))
+                .filter(site => site && canSelect(site))
+                .map(site => ({ id: site.id, name: site.name, isSafie: site.isSafie }));
             renderSites(allSites);
             initMap();
             updateCameraCount();
+            setupSitesView();
+            renderSidebar();
+            updateMultiViewButton();
             return true;
         }
         return false;
@@ -134,18 +231,18 @@ function renderSites(sites) {
             canAddToMultiView = true;
         }
         
-        const isSelected = selectedCameras.some(cam => cam.id === site.id);
+        const selected = isSelected(site.id);
         
         return `
-        <div class="site-card ${isSelected ? 'selected' : ''} ${site.isActive ? 'active-card' : ''}">
+        <div class="site-card ${selected ? 'selected' : ''} ${site.isActive ? 'active-card' : ''}">
             <div class="site-header">
                 <div class="site-name-wrapper">
                     <div class="site-name">${site.name}</div>
                     ${site.isActive ? '<span class="active-badge">ACTIVE</span>' : ''}
                 </div>
                 ${canAddToMultiView ? `
-                <button class="select-btn ${isSelected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', ${isSafie}, event)">
-                    ${isSelected ? '✓ SELECTED' : '+ SELECT'}
+                <button class="select-btn ${selected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', ${isSafie}, event)">
+                    ${selected ? '✓ SELECTED' : '+ SELECT'}
                 </button>
                 ` : ''}
             </div>
@@ -184,15 +281,7 @@ function initMap() {
         map.remove();
     }
 
-    let initialLat = 35.1624038;
-    let initialLng = 136.9331657;
-    let initialZoom = 2;
-    
-    if (allSites.length > 0 && allSites[0].lat && allSites[0].lng) {
-        initialLat = allSites[0].lat;
-        initialLng = allSites[0].lng;
-        initialZoom = 15;
-    }
+    const savedView = loadMapView();
 
     setTimeout(() => {
         map = L.map('mapContainer', {
@@ -201,7 +290,15 @@ function initMap() {
             wheelPxPerZoomLevel: 120,
             zoomAnimation: true,
             zoomAnimationThreshold: 4
-        }).setView([initialLat, initialLng], initialZoom);
+        });
+
+        if (savedView) {
+            map.setView([savedView.lat, savedView.lng], savedView.zoom);
+        } else {
+            map.setView([35.1624038, 136.9331657], 10);
+            mapNeedsFit = true;
+        }
+        map.on('moveend', saveMapView);
         
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             attribution: '© OpenStreetMap contributors',
@@ -212,6 +309,7 @@ function initMap() {
         }).addTo(map);
 
         map.whenReady(() => {
+            fitAllSitesIfNeeded();
             placeCameraMarkers();
             setTimeout(() => {
                 map.invalidateSize();
@@ -220,19 +318,36 @@ function initMap() {
     }, 100);
 }
 
-function placeCameraMarkers() {
-    console.log('=== placeCameraMarkers called ===');
-    console.log('map:', map);
-    console.log('allSites:', allSites);
-    console.log('allSites.length:', allSites.length);
-    
-    if (!map) {
-        console.error('Map is not initialized!');
-        return;
+function loadMapView() {
+    try {
+        const view = JSON.parse(localStorage.getItem(MAP_VIEW_KEY));
+        if (view && isFinite(view.lat) && isFinite(view.lng) && isFinite(view.zoom)) return view;
+    } catch (e) {}
+    return null;
+}
+
+function saveMapView() {
+    if (!map || mapNeedsFit) return;
+    const center = map.getCenter();
+    try {
+        localStorage.setItem(MAP_VIEW_KEY, JSON.stringify({ lat: center.lat, lng: center.lng, zoom: map.getZoom() }));
+    } catch (e) {}
+}
+
+// 初回は全カメラが収まる範囲を表示（地図が非表示のときは表示されるまで待つ）
+function fitAllSitesIfNeeded() {
+    if (!map || !mapNeedsFit || document.getElementById('mapContainer').offsetWidth === 0) return;
+    const points = allSites.filter(site => site.lat && site.lng).map(site => [site.lat, site.lng]);
+    mapNeedsFit = false;
+    if (points.length > 0) {
+        map.fitBounds(points, { padding: [60, 60], maxZoom: 16 });
     }
+}
+
+function placeCameraMarkers() {
+    if (!map) return;
     
     const newZoomLevel = map.getZoom();
-    console.log('currentZoomLevel:', currentZoomLevel, 'newZoomLevel:', newZoomLevel);
     
     const zoomThreshold = 16;
     
@@ -240,7 +355,6 @@ function placeCameraMarkers() {
     const newShouldCluster = newZoomLevel < zoomThreshold;
     
     if (currentZoomLevel !== 0 && oldShouldCluster === newShouldCluster) {
-        console.log('Skipping marker placement - zoom clustering state unchanged');
         return;
     }
     
@@ -252,18 +366,15 @@ function placeCameraMarkers() {
     const cameraGroups = {};
     allSites.forEach(site => {
         if (site.lat && site.lng) {
-            const groupName = site.name.split('_')[0];
+            const groupName = getGroupName(site);
             if (!cameraGroups[groupName]) {
                 cameraGroups[groupName] = [];
             }
             cameraGroups[groupName].push(site);
         }
     });
-    console.log('cameraGroups:', cameraGroups);
-    console.log('Number of groups:', Object.keys(cameraGroups).length);
     
     Object.entries(cameraGroups).forEach(([groupName, sites]) => {
-        console.log(`Processing group: ${groupName} with ${sites.length} cameras`);
         if (sites.length === 1) {
             createSingleMarker(sites[0]);
         } else {
@@ -278,7 +389,6 @@ function placeCameraMarkers() {
         }
     });
 
-    console.log('Total markers created:', markers.length);
 
     if (markers.length < 50) {
         requestAnimationFrame(() => {
@@ -302,6 +412,7 @@ function placeCameraMarkers() {
 function createGroupMarker(groupName, sites, lat, lng) {
     const activeCount = sites.filter(s => s.isActive).length;
     const hasActive = activeCount > 0;
+    const selectedCount = sites.filter(s => isSelected(s.id)).length;
     
     const markerHtml = `
         <div class="custom-group-marker ${hasActive ? 'has-active' : ''}" data-group="${groupName}">
@@ -310,6 +421,7 @@ function createGroupMarker(groupName, sites, lat, lng) {
             </div>
             <div class="group-marker-label">${groupName}</div>
             ${hasActive ? `<div class="group-active-badge">${activeCount} ACTIVE</div>` : ''}
+            <div class="group-selected-badge" style="${selectedCount > 0 ? '' : 'display: none;'}">✓ ${selectedCount}</div>
         </div>
     `;
     
@@ -363,7 +475,7 @@ function createGroupPopupContent(groupName, sites) {
                         canAddToMultiView = true;
                     }
                     
-                    const isSelected = selectedCameras.some(cam => cam.id === site.id);
+                    const selected = isSelected(site.id);
                     
                     return `
                         <div class="group-camera-item ${site.isActive ? 'active-item' : ''}">
@@ -373,8 +485,8 @@ function createGroupPopupContent(groupName, sites) {
                             </div>
                             <div class="group-camera-actions">
                                 ${canAddToMultiView ? `
-                                <button class="group-select-btn ${isSelected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', ${isSafie}, event); updateGroupPopupButtons('${groupName}');">
-                                    ${isSelected ? '✓' : '+'}
+                                <button class="group-select-btn ${selected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', ${isSafie}, event); updateGroupPopupButtons('${groupName}');">
+                                    ${selected ? '✓' : '+'}
                                 </button>
                                 ` : ''}
                                 ${viewerUrl ? `
@@ -388,12 +500,17 @@ function createGroupPopupContent(groupName, sites) {
                 }).join('')}
             </div>
             <div class="group-popup-footer">
-                <button class="popup-select-all-btn" onclick="selectAllGroupCameras('${groupName}', event)">
-                    SELECT ALL
+                <button class="popup-select-all-btn" id="groupSelectAll-${groupName}" onclick="selectAllGroupCameras('${groupName}', event)">
+                    ${groupSelectAllLabel(sites)}
                 </button>
             </div>
         </div>
     `;
+}
+
+function groupSelectAllLabel(sites) {
+    const selectable = sites.filter(canSelect);
+    return selectable.length > 0 && selectable.every(site => isSelected(site.id)) ? 'DESELECT ALL' : 'SELECT ALL';
 }
 
 function updateGroupPopupContent(groupName, sites, marker) {
@@ -409,9 +526,9 @@ function updateGroupPopupButtons(groupName) {
         if (!selectBtn) return;
         
         const cameraId = selectBtn.getAttribute('onclick').match(/'([^']+)'/)[1];
-        const isSelected = selectedCameras.some(cam => cam.id === cameraId);
+        const selected = isSelected(cameraId);
         
-        if (isSelected) {
+        if (selected) {
             selectBtn.classList.add('active');
             selectBtn.textContent = '✓';
         } else {
@@ -419,41 +536,21 @@ function updateGroupPopupButtons(groupName) {
             selectBtn.textContent = '+';
         }
     });
+
+    const selectAllBtn = document.getElementById(`groupSelectAll-${groupName}`);
+    if (selectAllBtn) {
+        const sites = allSites.filter(site => getGroupName(site) === groupName && site.lat && site.lng);
+        selectAllBtn.textContent = groupSelectAllLabel(sites);
+    }
 }
 
 function selectAllGroupCameras(groupName, event) {
     event.preventDefault();
     event.stopPropagation();
     
-    const group = allSites.filter(site => {
-        const siteName = site.name.split('_')[0];
-        return siteName === groupName && site.lat && site.lng;
-    });
-    
-    group.forEach(site => {
-        const isSafie = site.isSafie;
-        const canAddToMultiView = !site.redirectUrl || (isSafie && site.url);
-        
-        if (canAddToMultiView && !selectedCameras.some(cam => cam.id === site.id)) {
-            if (selectedCameras.length < 9) {
-                selectedCameras.push({ 
-                    id: site.id, 
-                    name: site.name, 
-                    isSafie: isSafie 
-                });
-            }
-        }
-    });
-    
+    const group = allSites.filter(site => getGroupName(site) === groupName && site.lat && site.lng);
+    toggleGroupSelection(groupName, group);
     updateGroupPopupButtons(groupName);
-    renderSites(allSites.filter(site => 
-        site.name.toLowerCase().includes(document.getElementById('searchInput').value.toLowerCase())
-    ));
-    renderSidebar();
-    updateMultiViewButton();
-    updateSidebarMultiviewButton();
-    
-    showToast(`${groupName}グループのカメラを選択しました`);
 }
 
 function createSingleMarker(site) {
@@ -479,8 +576,9 @@ function createSingleMarker(site) {
     const isActive = site.isActive || false;
     
     const markerHtml = `
-        <div class="custom-camera-marker ${isActive ? 'active-marker' : ''}" data-camera-id="${site.id}">
+        <div class="custom-camera-marker ${isActive ? 'active-marker' : ''} ${isSelected(site.id) ? 'is-selected' : ''}" data-camera-id="${site.id}">
             <div class="camera-marker-default">📹</div>
+            <div class="marker-selected-badge">✓</div>
             <div class="camera-label-marker">${site.name}</div>
             ${isActive ? '<div class="active-indicator">ACTIVE</div>' : ''}
         </div>
@@ -495,7 +593,7 @@ function createSingleMarker(site) {
         })
     }).addTo(map);
 
-    const isSelected = selectedCameras.some(cam => cam.id === site.id);
+    const selected = isSelected(site.id);
 
     const popupContent = `
         <div class="popup-content">
@@ -504,8 +602,8 @@ function createSingleMarker(site) {
                 ${site.isActive ? '<span class="popup-active-badge">ACTIVE</span>' : ''}
             </div>
             ${canAddToMultiView ? `
-            <button class="popup-select-btn ${isSelected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', ${isSafie}, event); event.target.classList.toggle('active'); event.target.textContent = event.target.classList.contains('active') ? '✓ SELECTED' : '+ SELECT'; updateMarkerPopup('${site.id}');">
-                ${isSelected ? '✓ SELECTED' : '+ SELECT'}
+            <button class="popup-select-btn ${selected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', ${isSafie}, event); event.target.classList.toggle('active'); event.target.textContent = event.target.classList.contains('active') ? '✓ SELECTED' : '+ SELECT'; updateMarkerPopup('${site.id}');">
+                ${selected ? '✓ SELECTED' : '+ SELECT'}
             </button>
             ` : ''}
             ${viewerUrl ? `
@@ -574,14 +672,12 @@ function renderSidebar() {
     if (!sidebarList) return;
     
     const searchTerm = document.getElementById('searchInput').value.toLowerCase();
-    const filtered = allSites.filter(site => 
-        site.name.toLowerCase().includes(searchTerm)
-    );
+    const filtered = filteredSites();
     
     // グループ化
     const cameraGroups = {};
     filtered.forEach(site => {
-        const groupName = site.name.split('_')[0];
+        const groupName = getGroupName(site);
         if (!cameraGroups[groupName]) {
             cameraGroups[groupName] = [];
         }
@@ -592,20 +688,28 @@ function renderSidebar() {
     sidebarList.innerHTML = Object.entries(cameraGroups).map(([groupName, groupSites]) => {
         const activeCount = groupSites.filter(s => s.isActive).length;
         const hasActive = activeCount > 0;
+        const selectable = groupSites.filter(canSelect);
+        const selectedCount = groupSites.filter(s => isSelected(s.id)).length;
+        const allSelected = selectable.length > 0 && selectedCount >= selectable.length;
         
-        // ▼ この3行を追加
-        const isOpen = sidebarGroupStates[groupName] || false;
+        // 検索中は結果が隠れないようにグループを開く
+        const isOpen = searchTerm !== '' || sidebarGroupStates[groupName] || false;
         const displayStyle = isOpen ? 'block' : 'none';
         const iconText = isOpen ? '▲' : '▼';
         
         return `
-        <div class="sidebar-group ${hasActive ? 'sidebar-group-active' : ''}">
+        <div class="sidebar-group ${hasActive ? 'sidebar-group-active' : ''} ${selectedCount > 0 ? 'has-selected' : ''}">
             <div class="sidebar-group-header" onclick="toggleSidebarGroup(event, 'sidebar-group-${groupName}')">
                 <div class="sidebar-group-info">
                     <div class="sidebar-group-name">${groupName}</div>
-                    <div class="sidebar-group-count">${groupSites.length} cameras</div>
+                    <div class="sidebar-group-count">${groupSites.length} cameras${selectedCount > 0 ? ` · <span class="sidebar-group-selected">${selectedCount} selected</span>` : ''}</div>
                 </div>
                 ${hasActive ? `<span class="sidebar-group-badge">${activeCount} ACTIVE</span>` : ''}
+                ${selectable.length > 1 ? `
+                <button class="sidebar-group-select-btn ${allSelected ? 'active' : ''}" title="${allSelected ? 'このグループの選択を解除' : 'このグループをすべて選択'}" onclick="event.stopPropagation(); selectSidebarGroup('${groupName.replace(/'/g, "\\'")}')">
+                    ${allSelected ? '✓ ALL' : '+ ALL'}
+                </button>
+                ` : ''}
                 <span class="sidebar-expand-icon">${iconText}</span>
             </div>
             <div class="sidebar-group-body" id="sidebar-group-${groupName}" style="display: ${displayStyle};">
@@ -633,22 +737,44 @@ function createSidebarItem(site) {
         canAddToMultiView = true;
     }
     
-    const isSelected = selectedCameras.some(cam => cam.id === site.id);
+    const selected = isSelected(site.id);
     const isActive = site.isActive || false;
     
     return `
-    <div class="sidebar-item ${isSelected ? 'selected' : ''} ${isActive ? 'active-camera' : ''}" data-site-id="${site.id}">
-        <div class="sidebar-item-header" onclick="centerMapOnCamera('${site.id}')">
+    <div class="sidebar-item ${selected ? 'selected' : ''} ${isActive ? 'active-camera' : ''}" data-site-id="${site.id}">
+        <div class="sidebar-item-header" onclick="focusCamera('${site.id}')" title="マップ上で表示">
             <div class="sidebar-item-name">${site.name}</div>
             ${isActive ? '<span class="active-badge">ACTIVE</span>' : ''}
         </div>
         ${canAddToMultiView ? `
-        <button class="sidebar-select-btn ${isSelected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', ${isSafie}, event)">
-            ${isSelected ? '✓' : '+'}
+        <button class="sidebar-select-btn ${selected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', ${isSafie}, event)">
+            ${selected ? '✓' : '+'}
         </button>
         ` : ''}
     </div>
     `;
+}
+
+function selectSidebarGroup(groupName) {
+    toggleGroupSelection(groupName, filteredSites().filter(site => getGroupName(site) === groupName));
+}
+
+// サイドバーでカメラ名をクリック: 今の表示（地図 / CAD）上でその位置を示す
+function focusCamera(cameraId) {
+    const site = allSites.find(s => s.id === cameraId);
+    if (!site) return;
+
+    const cadActive = document.getElementById('cadContainer').style.display !== 'none';
+    if (cadActive && focusCadCamera && site.cadX !== null && site.cadY !== null) {
+        focusCadCamera(site);
+        return;
+    }
+    if (site.lat && site.lng) {
+        if (cadActive) applyMapMode('openstreet');
+        centerMapOnCamera(cameraId);
+        return;
+    }
+    showToast('このカメラには位置情報がありません');
 }
 
 function toggleSidebarGroup(event, groupId) {
@@ -679,11 +805,11 @@ function updateMarkerPopupContent(cameraId, marker) {
     const site = allSites.find(s => s.id === cameraId);
     if (!site) return;
     
-    const isSelected = selectedCameras.some(cam => cam.id === cameraId);
+    const selected = isSelected(cameraId);
     const selectBtn = marker.getPopup().getElement()?.querySelector('.popup-select-btn');
     
     if (selectBtn) {
-        if (isSelected) {
+        if (selected) {
             selectBtn.classList.add('active');
             selectBtn.textContent = '✓ SELECTED';
         } else {
@@ -701,24 +827,32 @@ function centerMapOnCamera(cameraId) {
             duration: 0.5
         });
         
-        const markerData = markers.find(m => m.site.id === cameraId);
-        if (markerData) {
-            markerData.marker.openPopup();
-        }
+        // ズーム後にマーカーが個別表示に切り替わってから開く
+        setTimeout(() => {
+            const markerData = markers.find(m => m.site.id === cameraId);
+            if (markerData) {
+                markerData.marker.openPopup();
+            }
+        }, 800);
     }
 }
 
 function updateSidebarMultiviewButton() {
     const btn = document.getElementById('sidebarMultiviewBtn');
     const countEl = document.getElementById('sidebarSelectedCount');
+    const clearBtn = document.getElementById('sidebarClearBtn');
     
     if (selectedCameras.length > 0) {
         btn.style.display = 'block';
         btn.innerHTML = `VIEW ${selectedCameras.length} CAMERA${selectedCameras.length > 1 ? 'S' : ''}`;
-        countEl.textContent = `${selectedCameras.length} SELECTED`;
+        countEl.textContent = `${selectedCameras.length} / ${MAX_SELECTION} SELECTED`;
+        countEl.classList.add('has-selection');
+        if (clearBtn) clearBtn.style.display = '';
     } else {
         btn.style.display = 'none';
         countEl.textContent = '0 SELECTED';
+        countEl.classList.remove('has-selection');
+        if (clearBtn) clearBtn.style.display = 'none';
     }
 }
 
@@ -737,12 +871,8 @@ function showToast(message = 'COPIED TO CLIPBOARD') {
     }, 2000);
 }
 
-document.getElementById('searchInput').addEventListener('input', (e) => {
-    const searchTerm = e.target.value.toLowerCase();
-    const filtered = allSites.filter(site => 
-        site.name.toLowerCase().includes(searchTerm)
-    );
-    renderSites(filtered);
+document.getElementById('searchInput').addEventListener('input', () => {
+    renderSites(filteredSites());
     renderSidebar();
 });
 
@@ -797,17 +927,14 @@ function toggleCameraSelection(cameraId, cameraName, isSafie, event) {
     if (index > -1) {
         selectedCameras.splice(index, 1);
     } else {
-        if (selectedCameras.length >= 30) {
-            showToast('最大30つまで選択できます');
+        if (selectedCameras.length >= MAX_SELECTION) {
+            showToast(`最大${MAX_SELECTION}台まで選択できます`);
             return;
         }
         selectedCameras.push({ id: cameraId, name: cameraName, isSafie: isSafie });
     }
     
-    renderSites(allSites.filter(site => 
-        site.name.toLowerCase().includes(document.getElementById('searchInput').value.toLowerCase())
-    ));
-    renderSidebar();
+    onSelectionChanged();
 }
 
 function updateMultiViewButton() {
@@ -816,20 +943,17 @@ function updateMultiViewButton() {
         existingBtn.remove();
     }
     
-    // MAP VIEWが表示されているときのみボタンを表示
-    const mapTab = document.querySelector('.tab[data-tab="map"]');
-    const isMapActive = mapTab && mapTab.classList.contains('active');
-    
-    if (selectedCameras.length > 0 && isMapActive) {
+    // MAP VIEW / LIST VIEW のどちらからでもマルチビューを開けるようにする
+    if (selectedCameras.length > 0) {
         const btn = document.createElement('button');
         btn.id = 'multiViewBtn';
         btn.className = 'multi-view-btn';
         btn.textContent = `VIEW ${selectedCameras.length} CAMERA${selectedCameras.length > 1 ? 'S' : ''}`;
         btn.onclick = openMultiView;
         
-        const header = document.querySelector('.header');
-        if (header) {
-            header.appendChild(btn);
+        const actions = document.querySelector('.header-actions');
+        if (actions) {
+            actions.prepend(btn);
         }
     }
 }
@@ -1000,11 +1124,60 @@ function openSafieCamerasIntelligently(safieCameras) {
 function showLoginView() {
     document.getElementById('loginView').style.display = 'flex';
     document.getElementById('sitesView').style.display = 'none';
+    // 一覧画面ではヘッダーの ? ボタンを使う（右下の丸ボタンがリストに重なるため）
+    document.getElementById('helpButton').style.display = '';
 }
 
 function showSitesView() {
     document.getElementById('loginView').style.display = 'none';
     document.getElementById('sitesView').style.display = 'block';
+    document.getElementById('helpButton').style.display = 'none';
+    fitAllSitesIfNeeded();
+}
+
+function applyMapMode(mode) {
+    document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+    try {
+        localStorage.setItem(MAP_MODE_KEY, mode);
+    } catch (e) {}
+
+    if (mode === 'openstreet') {
+        document.getElementById('mapContainer').style.display = 'block';
+        document.getElementById('cadContainer').style.display = 'none';
+        if (map) {
+            setTimeout(() => {
+                map.invalidateSize();
+                fitAllSitesIfNeeded();
+            }, 100);
+        }
+    } else {
+        document.getElementById('mapContainer').style.display = 'none';
+        document.getElementById('cadContainer').style.display = 'block';
+        if (!document.querySelector('.cad-viewer')) {
+            initCADView();
+        }
+    }
+}
+
+// ログイン直後・再読み込み後のどちらでも一度だけ実行する
+function setupSitesView() {
+    if (sitesViewReady) return;
+    sitesViewReady = true;
+
+    document.getElementById('sidebarMultiviewBtn').addEventListener('click', openMultiView);
+    document.getElementById('sidebarClearBtn').addEventListener('click', clearSelection);
+    document.getElementById('headerHelpBtn').addEventListener('click', () => {
+        document.getElementById('helpPanel').classList.toggle('show');
+    });
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => applyMapMode(btn.dataset.mode));
+    });
+
+    let savedMode = null;
+    try {
+        savedMode = localStorage.getItem(MAP_MODE_KEY);
+    } catch (e) {}
+    if (savedMode === 'cad') applyMapMode('cad');
 }
 
 function initCADView() {
@@ -1059,8 +1232,24 @@ function initCADView() {
         placeCadMarkers();
     }
     
+    // サイドバーから図面上のカメラを示すため、マーカーごとのポップアップ表示を覚えておく
+    const cadMarkerActions = new Map();
+
+    focusCadCamera = (site) => {
+        const markerEl = cadMarkersContainer.querySelector(`.cad-marker[data-camera-id="${CSS.escape(site.id)}"]`);
+        if (markerEl) {
+            markerEl.classList.remove('focus');
+            void markerEl.offsetWidth;
+            markerEl.classList.add('focus');
+            setTimeout(() => markerEl.classList.remove('focus'), 2000);
+        }
+        const open = cadMarkerActions.get(site.id);
+        if (open) open();
+    };
+
     function placeCadMarkers() {
         cadMarkersContainer.innerHTML = '';
+        cadMarkerActions.clear();
         
         allSites.forEach(site => {
             if (site.cadX !== null && site.cadY !== null) {
@@ -1089,22 +1278,29 @@ function initCADView() {
         }
         
         const marker = document.createElement('div');
-        marker.className = `cad-marker ${site.isActive ? 'active' : ''}`;
+        marker.className = `cad-marker ${site.isActive ? 'active' : ''} ${isSelected(site.id) ? 'is-selected' : ''}`;
+        marker.dataset.cameraId = site.id;
+        marker.title = site.name;
         marker.style.left = `${x}%`;
         marker.style.top = `${y}%`;
         
+        // 図面上では名前の末尾（例: 新須崎橋_05 → 05）を常に表示して見分けやすくする
+        const shortName = site.name.includes('_') ? site.name.split('_').slice(1).join('_') : site.name;
         marker.innerHTML = `
             <div class="cad-marker-icon">
                 <div class="cad-camera-icon-default">📹</div>
+                <div class="marker-selected-badge">✓</div>
             </div>
-            <div class="cad-marker-label">${site.name}</div>
+            <div class="cad-marker-label"></div>
             ${site.isActive ? '<div class="cad-active-badge">ACTIVE</div>' : ''}
         `;
+        marker.querySelector('.cad-marker-label').textContent = shortName;
         
         marker.addEventListener('click', (e) => {
             e.stopPropagation();
             showMarkerPopup(site, viewerUrl, isExternalLink, canAddToMultiView);
         });
+        cadMarkerActions.set(site.id, () => showMarkerPopup(site, viewerUrl, isExternalLink, canAddToMultiView));
         
         cadMarkersContainer.appendChild(marker);
         
@@ -1113,7 +1309,7 @@ function initCADView() {
     }
     
     function showMarkerPopup(site, viewerUrl, isExternalLink, canAddToMultiView) {
-        const isSelected = selectedCameras.some(cam => cam.id === site.id);
+        const selected = isSelected(site.id);
         
         const popup = document.createElement('div');
         popup.className = 'cad-popup';
@@ -1127,8 +1323,8 @@ function initCADView() {
                 </div>
                 <div class="cad-popup-actions">
                     ${canAddToMultiView ? `
-                    <button class="cad-popup-select ${isSelected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', ${site.isSafie}, event); this.classList.toggle('active'); this.textContent = this.classList.contains('active') ? '✓ SELECTED' : '+ SELECT';">
-                        ${isSelected ? '✓ SELECTED' : '+ SELECT'}
+                    <button class="cad-popup-select ${selected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', ${site.isSafie}, event); this.classList.toggle('active'); this.textContent = this.classList.contains('active') ? '✓ SELECTED' : '+ SELECT';">
+                        ${selected ? '✓ SELECTED' : '+ SELECT'}
                     </button>
                     ` : ''}
                     ${viewerUrl ? `
@@ -1264,34 +1460,6 @@ function initCADView() {
         if (success) {
             showSitesView();
             document.querySelector('.tab[data-tab="map"]').click();
-            renderSidebar();
-            
-            const sidebarMultiviewBtn = document.getElementById('sidebarMultiviewBtn');
-            if (sidebarMultiviewBtn) {
-                sidebarMultiviewBtn.addEventListener('click', openMultiView);
-            }
-            
-            document.querySelectorAll('.mode-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const mode = btn.dataset.mode;
-                    document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
-                    btn.classList.add('active');
-                    
-                    if (mode === 'openstreet') {
-                        document.getElementById('mapContainer').style.display = 'block';
-                        document.getElementById('cadContainer').style.display = 'none';
-                        if (map) {
-                            setTimeout(() => map.invalidateSize(), 100);
-                        }
-                    } else {
-                        document.getElementById('mapContainer').style.display = 'none';
-                        document.getElementById('cadContainer').style.display = 'block';
-                        if (!document.querySelector('.cad-viewer')) {
-                            initCADView();
-                        }
-                    }
-                });
-            });
         } else {
             clearToken();
             showLoginView();

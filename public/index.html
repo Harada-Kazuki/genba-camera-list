@@ -46,7 +46,10 @@
                     <h1>CAMERA DATABASE</h1>
                     <div class="camera-count" id="cameraCount">0 CAMERAS</div>
                 </div>
-                <button class="logout-btn" id="logoutBtn">LOGOUT</button>
+                <div class="header-actions">
+                    <button class="logout-btn header-help-btn" id="headerHelpBtn" title="使い方ヘルプ">?</button>
+                    <button class="logout-btn" id="logoutBtn">LOGOUT</button>
+                </div>
             </div>
             
             <div class="search-box">
@@ -76,7 +79,10 @@
                     <div class="map-sidebar">
                         <div class="sidebar-header">
                             <h3>CAMERA LIST</h3>
-                            <div class="selected-count" id="sidebarSelectedCount">0 SELECTED</div>
+                            <div class="sidebar-selected-row">
+                                <div class="selected-count" id="sidebarSelectedCount">0 SELECTED</div>
+                                <button class="sidebar-clear-btn" id="sidebarClearBtn" style="display: none;">CLEAR</button>
+                            </div>
                         </div>
                         <div class="sidebar-list" id="sidebarList"></div>
                         <button class="sidebar-multiview-btn" id="sidebarMultiviewBtn" style="display: none;">
@@ -132,6 +138,7 @@
     </div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="selection-store.js"></script>
     <script src="script.js"></script>
     <script src="help.js"></script>
 </body>

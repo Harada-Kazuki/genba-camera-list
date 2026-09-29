@@ -186,6 +186,39 @@
             min-width: 0;
             min-height: 0;
             border: 1px solid #404040;
+            cursor: grab;
+        }
+
+        /* ドラッグ＆ドロップで入れ替え */
+        .camera-view.dragging {
+            opacity: 0.35;
+        }
+
+        .camera-view.drop-target {
+            border-color: #22c55e;
+            box-shadow: inset 0 0 0 3px #22c55e;
+        }
+
+        .camera-view.drop-target::after {
+            content: 'ここに移動';
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(34, 197, 94, 0.15);
+            color: #22c55e;
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            z-index: 6;
+            pointer-events: none;
+        }
+
+        .drag-hint {
+            font-size: 9px;
+            color: #606060;
+            letter-spacing: 1px;
         }
 
         .camera-label {
@@ -418,6 +451,10 @@
                 font-size: 12px;
             }
 
+            .drag-hint {
+                display: none;
+            }
+
             .camera-label {
                 font-size: 9px;
                 padding: 6px 12px;
@@ -430,6 +467,7 @@
         <div class="header-left">
             <a href="index.html" class="back-btn">← BACK</a>
             <div class="title" id="title">MULTI VIEW</div>
+            <div class="drag-hint">ドラッグで入れ替え / ダブルクリックで拡大</div>
         </div>
         <div class="fps-control">
             <div class="connection-status">
@@ -454,6 +492,7 @@
 
     <div class="grid-container" id="gridContainer"></div>
 
+    <script src="selection-store.js"></script>
     <script src="camera-feed.js"></script>
     <script>
         const urlParams = new URLSearchParams(window.location.search);
@@ -568,6 +607,8 @@
         function createView(id, name) {
             const view = document.createElement('div');
             view.className = 'camera-view';
+            view.dataset.id = id;
+            view.draggable = true;
             view.innerHTML = `
                 <div class="camera-label"></div>
                 <div class="camera-status"></div>
@@ -586,6 +627,8 @@
             `;
             view.querySelector('.camera-label').textContent = name;
             view.querySelector('.camera-image').alt = name;
+            view.querySelector('.camera-image').draggable = false;
+            enableDragAndDrop(view);
 
             view.addEventListener('dblclick', (e) => {
                 if (e.target.classList.contains('remove-btn')) return;
@@ -604,6 +647,69 @@
             });
 
             return view;
+        }
+
+        // ---- ドラッグ＆ドロップで並べ替え（映像は止めずに要素ごと入れ替える） ----
+
+        let draggingView = null;
+
+        function enableDragAndDrop(view) {
+            view.addEventListener('dragstart', (e) => {
+                draggingView = view;
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', view.dataset.id);
+                view.classList.add('dragging');
+            });
+
+            view.addEventListener('dragend', () => {
+                draggingView = null;
+                document.querySelectorAll('.camera-view.dragging, .camera-view.drop-target')
+                    .forEach(v => v.classList.remove('dragging', 'drop-target'));
+            });
+
+            view.addEventListener('dragover', (e) => {
+                if (!draggingView || draggingView === view) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                view.classList.add('drop-target');
+            });
+
+            view.addEventListener('dragleave', (e) => {
+                if (!view.contains(e.relatedTarget)) view.classList.remove('drop-target');
+            });
+
+            view.addEventListener('drop', (e) => {
+                e.preventDefault();
+                view.classList.remove('drop-target');
+                if (!draggingView || draggingView === view) return;
+                swapViews(draggingView, view);
+                saveOrder();
+            });
+        }
+
+        function swapViews(a, b) {
+            const placeholder = document.createElement('div');
+            a.replaceWith(placeholder);
+            b.replaceWith(a);
+            placeholder.replaceWith(b);
+        }
+
+        function currentOrder() {
+            return Array.from(gridContainer.querySelectorAll('.camera-view')).map(v => v.dataset.id);
+        }
+
+        // 並び順を URL と一覧画面の選択に反映（再読み込み・次回表示でも同じ並びになる）
+        function saveOrder() {
+            const order = currentOrder();
+            const params = new URLSearchParams(window.location.search);
+            params.set('ids', order.join(','));
+            params.set('names', order.map(id => cameras.get(id).name).join(','));
+            history.replaceState(null, '', `${window.location.pathname}?${params}`);
+
+            const stored = SelectionStore.load();
+            const inView = order.map(id => stored.find(cam => cam.id === id)).filter(Boolean);
+            const others = stored.filter(cam => !order.includes(cam.id));
+            SelectionStore.save([...inView, ...others]);
         }
 
         function renderCameraStatus(view, info) {
@@ -669,12 +775,14 @@
             camera.feed.stop();
             camera.view.remove();
             cameras.delete(id);
+            SelectionStore.save(SelectionStore.load().filter(cam => cam.id !== id));
 
             if (cameras.size === 0) {
                 window.location.href = 'index.html';
                 return;
             }
 
+            saveOrder();
             updateGridLayout();
             updateImageSizes();
             updateGlobalStatus();
@@ -695,7 +803,7 @@
                 const view = createView(id, name);
                 gridContainer.appendChild(view);
 
-                const camera = { view, status: 'connecting', feed: null, aspect: null };
+                const camera = { view, name, status: 'connecting', feed: null, aspect: null };
                 const imageEl = view.querySelector('.camera-image');
                 imageEl.addEventListener('load', () => {
                     if (camera.aspect || !imageEl.naturalHeight) return;
