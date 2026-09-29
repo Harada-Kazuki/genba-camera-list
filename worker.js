@@ -1,8 +1,9 @@
 // 改善版 Worker - 監視カメラマルチビュー最適化
 import { answerHelpQuestion, isHelpAiConfigured, helpAiModel, HelpInputError, Anthropic } from './help-ai.js';
+import { withCameraSettings } from './camera-settings.js';
 
 // コードの版（変更のたびに更新。/api/health で確認できる）
-const APP_RELEASE = '2026-09-29 harada-ai';
+const APP_RELEASE = '2026-09-29 shinsuzaki-12';
 
 // HMAC鍵の生成はリクエストごとに行うと無駄なのでキャッシュする
 const hmacKeys = new Map();
@@ -246,6 +247,8 @@ function cleanupRateLimits() {
 
 export default {
   async fetch(request, env) {
+    // camera-settings.js のカメラ設定を環境変数に重ねる
+    env = withCameraSettings(env);
     const url = new URL(request.url);
     const clientIP = request.headers.get('CF-Connecting-IP') || 'unknown';
     
