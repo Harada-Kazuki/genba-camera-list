@@ -442,12 +442,12 @@
             </div>
             <div class="fps-control">
                 <span class="fps-label">FPS:</span>
-                <select class="fps-select" id="fpsSelect">
+                <select class="fps-select" id="fpsSelect" title="回線が追いつかないときは自動で下げます">
                     <option value="33">30 FPS</option>
                     <option value="66">15 FPS</option>
-                    <option value="100">10 FPS</option>
+                    <option value="100" selected>10 FPS (標準)</option>
                     <option value="200">5 FPS</option>
-                    <option value="500" selected>2 FPS</option>
+                    <option value="500">2 FPS</option>
                     <option value="1000">1 FPS</option>
                 </select>
             </div>
@@ -504,6 +504,12 @@
         const zoomResetBtn = document.getElementById('zoomResetBtn');
         const errorDetail = document.getElementById('errorDetail');
 
+        // FPS は前回選んだものを使う
+        const FPS_STORAGE_KEY = 'viewerFps';
+        try {
+            const saved = localStorage.getItem(FPS_STORAGE_KEY);
+            if (saved && Array.from(fpsSelect.options).some(o => o.value === saved)) fpsSelect.value = saved;
+        } catch (e) {}
         let refreshRate = parseInt(fpsSelect.value, 10);
         let feed = null;
         let authToken = localStorage.getItem('authToken');
@@ -521,6 +527,9 @@
         // FPS変更
         fpsSelect.addEventListener('change', (e) => {
             refreshRate = parseInt(e.target.value, 10);
+            try {
+                localStorage.setItem(FPS_STORAGE_KEY, e.target.value);
+            } catch (err) {}
             if (feed) feed.setInterval(refreshRate);
         });
 
@@ -654,7 +663,9 @@ function applyZoom() {
 
             if (info.state === 'live') {
                 errorElement.classList.remove('show');
-                statusText.textContent = info.mode === 'stream' ? 'LIVE · STREAM' : 'LIVE · SNAPSHOT';
+                statusText.textContent = info.mode === 'stream'
+                    ? `LIVE · STREAM ${info.fps}FPS${info.fpsReduced ? '（回線に合わせて自動調整中）' : ''}`
+                    : 'LIVE · SNAPSHOT';
             } else if (info.state === 'connecting') {
                 statusText.textContent = 'CONNECTING';
             } else if (info.state === 'warning') {

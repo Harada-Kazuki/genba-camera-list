@@ -14,6 +14,14 @@
     const ERROR_THRESHOLD = 3;          // 3回連続失敗で赤表示（取得は続ける）
     const UNSUPPORTED_TTL = 12 * 60 * 60 * 1000;
     const UNSUPPORTED_KEY_PREFIX = 'cameraStreamUnsupported:';
+    const MIN_POLL_INTERVAL = 1000;     // 静止画は1秒1枚まで（Workerへのリクエスト数を抑える）
+
+    // 回線が追いつかないカメラはフレームレートを1段ずつ下げ、しばらく安定したら元に戻してみる
+    const FPS_STEPS = [30, 15, 10, 5, 2, 1];
+    const RATE_WINDOW = 15;             // 実際に届いた枚数を測る間隔（秒）
+    const LOW_RATE_RATIO = 0.5;         // 指定の半分未満しか届かなければ下げる
+    const FPS_RETRY_MIN = 2 * 60 * 1000;
+    const FPS_RETRY_MAX = 30 * 60 * 1000;
 
     // HTTP/1.1 だとブラウザは同じサーバーへ6本までしか接続しないため、
     // ストリームで使い切らないように本数を抑える（Cloudflare経由なら通常HTTP/2以上）
@@ -76,6 +84,9 @@
 
     // カメラが指定したフレームレートを無視して送ってくる場合（回線を圧迫するので静止画に切り替える）
     class FrameRateIgnoredError extends Error {}
+
+    // 映像が途中で止まった・指定より大幅に少ない枚数しか届かない（回線が追いついていない）
+    class SlowStreamError extends Error {}
 
     // MJPEG のバイト列から JPEG を1枚ずつ切り出す。
     // multipart の区切りやヘッダーには頼らず、JPEG のマーカー構造をたどって終端(EOI)を探す。
@@ -200,7 +211,9 @@
             this.streamEnabled = options.mode !== 'poll' && !isStreamMarkedUnsupported(this.cameraId);
             this.streamWorks = false;
             this.streaming = false;
+            this.streamFps = null;
             this.restartRequested = false;
+            this._resetFpsCap();
 
             this.running = false;
             this.failures = 0;
@@ -242,6 +255,7 @@
         setInterval(ms) {
             if (ms === this.interval) return;
             this.interval = ms;
+            this._resetFpsCap();
             if (this.streaming) this._restartStream();
             this._wakeUp();
         }
@@ -278,7 +292,8 @@
             try {
                 await this._fetchImage();
                 this._frameShown();
-                return Math.max(0, this.interval - (performance.now() - startedAt));
+                const interval = Math.max(this.interval, MIN_POLL_INTERVAL);
+                return Math.max(0, interval - (performance.now() - startedAt));
             } catch (error) {
                 return this._handleFailure(error);
             }
@@ -337,6 +352,11 @@
                     return 0;
                 }
 
+                // 回線が追いつかない: フレームレートを下げてすぐつなぎ直す
+                if (error instanceof SlowStreamError && this._lowerFps(error.message)) {
+                    return 0;
+                }
+
                 if (shown > 0) {
                     this.streamWorks = true;
                     // しばらく流れていたなら通常の切断とみなしてすぐ再接続
@@ -368,11 +388,17 @@
             let finished = false;
             let holdingSlot = false;
             let watchdog;
+            let watchdogError = null;
 
-            const arm = (ms, reason) => {
+            const arm = (ms, makeError) => {
                 clearTimeout(watchdog);
-                watchdog = setTimeout(() => controller.abort(new Error(reason)), ms);
+                watchdog = setTimeout(() => {
+                    watchdogError = makeError();
+                    controller.abort(watchdogError);
+                }, ms);
             };
+            const noFrame = () => new Error('No frame received');
+            const stalled = () => new SlowStreamError('Stream stalled');
             const releaseSlot = () => {
                 if (holdingSlot) {
                     holdingSlot = false;
@@ -387,7 +413,8 @@
                 if (!this.running || this.restartRequested) throw new Error('stopped');
 
                 const fps = this._streamFps();
-                arm(FIRST_FRAME_TIMEOUT, 'No frame received');
+                this.streamFps = fps;
+                arm(FIRST_FRAME_TIMEOUT, noFrame);
 
                 const response = await fetch(this._apiUrl('stream', fps), {
                     headers: { 'Authorization': `Bearer ${this.token}` },
@@ -405,13 +432,16 @@
                 const reader = response.body.getReader();
                 const parser = new MjpegParser();
                 const receivedAt = performance.now();
+                const stallTimeout = Math.max(STALL_TIMEOUT, 4000 / fps);
                 let received = 0;
+                let windowStart = null;   // 最初の1枚が届いてから測る
+                let windowCount = 0;
 
                 const frameShown = () => {
                     if (finished) return;
                     // 接続できたら同時接続処理の枠は返す（ストリームはずっと続くため）
                     releaseSlot();
-                    arm(Math.max(STALL_TIMEOUT, this.interval * 4), 'Stream stalled');
+                    arm(stallTimeout, stalled);
                     onShown();
                 };
 
@@ -426,11 +456,35 @@
                     // 表示が追いつかない分は古いフレームを捨てて最新だけ表示する
                     this._queueFrame(frames[frames.length - 1], frameShown);
 
-                    const elapsed = (performance.now() - receivedAt) / 1000;
+                    const now = performance.now();
+                    const elapsed = (now - receivedAt) / 1000;
                     if (elapsed > 10 && received / elapsed > fps * 2 + 1) {
                         throw new FrameRateIgnoredError(`${(received / elapsed).toFixed(1)}fps received, ${fps}fps requested`);
                     }
+
+                    // 一定時間ごとに実際に届いた枚数を確かめる
+                    if (windowStart === null) {
+                        windowStart = now;
+                        continue;
+                    }
+                    windowCount += frames.length;
+                    const windowSeconds = (now - windowStart) / 1000;
+                    if (windowSeconds >= RATE_WINDOW) {
+                        const rate = windowCount / windowSeconds;
+                        if (fps > 1 && rate < fps * LOW_RATE_RATIO) {
+                            throw new SlowStreamError(`${rate.toFixed(1)}fps received, ${fps}fps requested`);
+                        }
+                        windowStart = now;
+                        windowCount = 0;
+                        if (this._shouldRaiseFps()) {
+                            this._raiseFps();
+                            this._restartStream();
+                        }
+                    }
                 }
+            } catch (error) {
+                // 見張りタイマーで切った場合は、その理由を失敗の原因にする
+                throw watchdogError || error;
             } finally {
                 finished = true;
                 clearTimeout(watchdog);
@@ -461,8 +515,49 @@
             })();
         }
 
-        _streamFps() {
+        // 画面で選ばれたフレームレート（上限）
+        _maxFps() {
             return Math.min(30, Math.max(1, Math.round(1000 / this.interval)));
+        }
+
+        // 実際にカメラへ要求するフレームレート（回線に合わせて下げている場合はその値）
+        _streamFps() {
+            return Math.min(this._maxFps(), this.fpsCap);
+        }
+
+        _resetFpsCap() {
+            this.fpsCap = Infinity;
+            this.fpsChangedAt = 0;
+            this.fpsRaisedAt = 0;
+            this.fpsRetryDelay = FPS_RETRY_MIN;
+        }
+
+        _lowerFps(reason) {
+            const current = this._streamFps();
+            const lower = FPS_STEPS.find(step => step < current);
+            if (!lower) return false;
+
+            const now = Date.now();
+            // 上げてすぐにまた追いつかなくなったら、次に上げてみるまでの時間を延ばす
+            if (this.fpsRaisedAt && now - this.fpsRaisedAt < this.fpsRetryDelay) {
+                this.fpsRetryDelay = Math.min(this.fpsRetryDelay * 2, FPS_RETRY_MAX);
+            }
+            this.fpsCap = lower;
+            this.fpsChangedAt = now;
+            this.fpsRaisedAt = 0;
+            console.warn(`Camera ${this.cameraId}: 回線が追いつかないため ${current}→${lower}fps に下げます (${reason})`);
+            return true;
+        }
+
+        _shouldRaiseFps() {
+            return this.fpsCap < this._maxFps() && Date.now() - this.fpsChangedAt >= this.fpsRetryDelay;
+        }
+
+        _raiseFps() {
+            const higher = FPS_STEPS.filter(step => step > this.fpsCap).pop();
+            this.fpsCap = !higher || higher >= this._maxFps() ? Infinity : higher;
+            this.fpsChangedAt = this.fpsRaisedAt = Date.now();
+            console.info(`Camera ${this.cameraId}: 安定しているので ${this._streamFps()}fps に戻してみます`);
         }
 
         _restartStream() {
@@ -583,6 +678,8 @@
             this.onStatus({
                 state,
                 mode: this.mode,
+                fps: this.streaming ? this.streamFps : null,
+                fpsReduced: this.streaming && this.streamFps < this._maxFps(),
                 failures: this.failures,
                 lastFrameAt: this.lastFrameAt,
                 hasFrame: this.currentUrl !== null

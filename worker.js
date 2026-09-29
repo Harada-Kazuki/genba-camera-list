@@ -3,7 +3,7 @@ import { answerHelpQuestion, isHelpAiConfigured, helpAiModel, HelpInputError, An
 import { withCameraSettings } from './camera-settings.js';
 
 // コードの版（変更のたびに更新。/api/health で確認できる）
-const APP_RELEASE = '2026-09-29 shinsuzaki-12';
+const APP_RELEASE = '2026-09-29 fps-fullscreen';
 
 // HMAC鍵の生成はリクエストごとに行うと無駄なのでキャッシュする
 const hmacKeys = new Map();

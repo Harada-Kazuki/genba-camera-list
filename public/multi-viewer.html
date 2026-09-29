@@ -429,6 +429,78 @@
             display: none;
         }
 
+        /* 回線に合わせてフレームレートを自動で下げているカメラ */
+        .mode-badge.reduced {
+            border-color: #f59e0b;
+            color: #f59e0b;
+        }
+
+        .fullscreen-btn {
+            padding: 5px 12px;
+            background: transparent;
+            color: #d4d4d4;
+            border: 1px solid #404040;
+            font-family: 'Orbitron', monospace;
+            font-size: 11px;
+            letter-spacing: 1px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .fullscreen-btn:hover,
+        .fullscreen-btn:focus-visible {
+            outline: none;
+            border-color: #d4d4d4;
+            box-shadow: 0 0 10px rgba(212, 212, 212, 0.3);
+        }
+
+        .fullscreen-btn[hidden] {
+            display: none;
+        }
+
+        /* 全画面: ヘッダーを隠して映像だけにする（画面の上端にマウスを持っていくと出る） */
+        body.is-fullscreen .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            transform: translateY(-100%);
+            transition: transform 0.2s;
+        }
+
+        body.is-fullscreen.show-header .header,
+        body.is-fullscreen .header:hover,
+        body.is-fullscreen .header:focus-within {
+            transform: none;
+        }
+
+        /* しばらくマウスを動かさなければカーソルも隠す */
+        body.is-fullscreen.pointer-idle,
+        body.is-fullscreen.pointer-idle .camera-view {
+            cursor: none;
+        }
+
+        .fullscreen-toast {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(20, 20, 20, 0.95);
+            border: 1px solid #d4d4d4;
+            color: #d4d4d4;
+            padding: 10px 18px;
+            font-size: 11px;
+            letter-spacing: 1px;
+            z-index: 200;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .fullscreen-toast.show {
+            opacity: 1;
+        }
+
         @media (max-width: 768px) {
             .header {
                 flex-direction: column;
@@ -467,7 +539,7 @@
         <div class="header-left">
             <a href="index.html" class="back-btn">← BACK</a>
             <div class="title" id="title">MULTI VIEW</div>
-            <div class="drag-hint">ドラッグで入れ替え / ダブルクリックで拡大</div>
+            <div class="drag-hint">ドラッグで入れ替え / ダブルクリックで拡大 / F キーで全画面</div>
         </div>
         <div class="fps-control">
             <div class="connection-status">
@@ -486,16 +558,19 @@
                 <option value="fill">引き伸ばし</option>
             </select>
             <span class="fps-label">FPS:</span>
-            <select class="fps-select" id="fpsSelect">
-                <option value="1000" selected>1 FPS (推奨)</option>
-                <option value="500">2 FPS</option>
-                <option value="333">3 FPS</option>
+            <select class="fps-select" id="fpsSelect" title="回線が追いつかないカメラは自動で下げます">
+                <option value="66">15 FPS</option>
+                <option value="100" selected>10 FPS (標準)</option>
                 <option value="200">5 FPS</option>
+                <option value="500">2 FPS</option>
+                <option value="1000">1 FPS</option>
             </select>
+            <button class="fullscreen-btn" id="fullscreenBtn" title="全画面表示 (F キー)">⛶ 全画面</button>
         </div>
     </div>
 
     <div class="grid-container" id="gridContainer"></div>
+    <div class="fullscreen-toast" id="fullscreenToast">画面の上端にマウスでメニュー ／ Esc か F キーで元に戻す</div>
 
     <script src="selection-store.js"></script>
     <script src="camera-feed.js"></script>
@@ -511,10 +586,18 @@
         const titleElement = document.getElementById('title');
         const globalStatus = document.getElementById('globalStatus');
         const globalStatusText = document.getElementById('globalStatusText');
+        const fullscreenBtn = document.getElementById('fullscreenBtn');
+        const fullscreenToast = document.getElementById('fullscreenToast');
 
         const authToken = localStorage.getItem('authToken');
         // ?mode=poll で動画ストリームを使わず静止画のみで取得
         const feedMode = urlParams.get('mode') === 'poll' ? 'poll' : 'auto';
+        // FPS は前回選んだものを使う（ストリームなので上げてもリクエスト数は増えない）
+        const FPS_STORAGE_KEY = 'multiviewFps';
+        try {
+            const saved = localStorage.getItem(FPS_STORAGE_KEY);
+            if (saved && Array.from(fpsSelect.options).some(o => o.value === saved)) fpsSelect.value = saved;
+        } catch (e) {}
         let refreshRate = parseInt(fpsSelect.value, 10);
 
         // カメラごとの { feed, view, status }
@@ -546,6 +629,7 @@
 
         // 映像の縦横比（最初の画像が届いたら実際の値に置き換える）
         let videoAspect = 16 / 9;
+        let resizeTimer;
 
         function applyFitMode() {
             gridContainer.classList.remove('fit-cover', 'fit-contain', 'fit-fill');
@@ -620,7 +704,8 @@
                                fitMode === 'contain' ? Math.min(tileWidth, fittedWidth) :
                                tileWidth;
             const width = shownWidth * (window.devicePixelRatio || 1);
-            if (width <= 700) return '640x360';
+            // 台数が多いときは多少引き伸ばしても 640x360 にして、現場回線の転送量を抑える
+            if (width <= (cameras.size >= 4 ? 960 : 700)) return '640x360';
             if (width <= 1400) return '1280x720';
             return '';
         }
@@ -746,7 +831,10 @@
             const statusEl = view.querySelector('.camera-status');
 
             if (info.state === 'live') {
-                view.querySelector('.mode-badge').textContent = info.mode === 'stream' ? 'STREAM' : 'SNAPSHOT';
+                const badge = view.querySelector('.mode-badge');
+                badge.textContent = info.mode === 'stream' ? `STREAM ${info.fps}FPS` : 'SNAPSHOT';
+                badge.classList.toggle('reduced', !!info.fpsReduced);
+                badge.title = info.fpsReduced ? '回線が追いつかないため、このカメラだけフレームレートを下げています（安定したら自動で戻します）' : '';
             }
 
             statusEl.className = 'camera-status';
@@ -857,14 +945,77 @@
 
             // 開始タイミングをずらして同時アクセスを避ける
             Array.from(cameras.values()).forEach((camera, i) => {
-                setTimeout(() => camera.feed.start(), i * (refreshRate / cameras.size));
+                setTimeout(() => camera.feed.start(), i * 150);
             });
         }
 
         fpsSelect.addEventListener('change', (e) => {
             refreshRate = parseInt(e.target.value, 10);
+            try {
+                localStorage.setItem(FPS_STORAGE_KEY, e.target.value);
+            } catch (err) {}
             cameras.forEach(camera => camera.feed.setInterval(refreshRate));
         });
+
+        // ---- 全画面表示（ヘッダーも隠して映像だけを画面いっぱいに並べる） ----
+
+        const root = document.documentElement;
+        const requestFullscreen = root.requestFullscreen || root.webkitRequestFullscreen;
+        const exitFullscreen = document.exitFullscreen || document.webkitExitFullscreen;
+
+        function isFullscreen() {
+            return !!(document.fullscreenElement || document.webkitFullscreenElement);
+        }
+
+        function toggleFullscreen() {
+            const result = isFullscreen() ? exitFullscreen.call(document) : requestFullscreen.call(root);
+            if (result && result.catch) result.catch(err => console.warn('Fullscreen error:', err));
+        }
+
+        let pointerTimer;
+        let toastTimer;
+
+        function onFullscreenChange() {
+            const full = isFullscreen();
+            document.body.classList.toggle('is-fullscreen', full);
+            document.body.classList.remove('show-header', 'pointer-idle');
+            fullscreenBtn.textContent = full ? '✕ 全画面を解除' : '⛶ 全画面';
+            clearTimeout(toastTimer);
+            fullscreenToast.classList.toggle('show', full);
+            if (full) toastTimer = setTimeout(() => fullscreenToast.classList.remove('show'), 3000);
+            if (full) fullscreenBtn.blur();
+            updateGridLayout();
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(updateImageSizes, 300);
+        }
+
+        if (requestFullscreen && exitFullscreen) {
+            fullscreenBtn.addEventListener('click', toggleFullscreen);
+            document.addEventListener('fullscreenchange', onFullscreenChange);
+            document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key !== 'f' && e.key !== 'F') return;
+                if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+                if (e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+                e.preventDefault();
+                toggleFullscreen();
+            });
+
+            // 全画面中: 上端にマウスが来たらヘッダーを出し、しばらく動かなければカーソルを隠す
+            document.addEventListener('mousemove', (e) => {
+                if (!isFullscreen()) return;
+                document.body.classList.remove('pointer-idle');
+                const nearTop = e.clientY < 80;
+                document.body.classList.toggle('show-header', nearTop);
+                if (nearTop) fullscreenToast.classList.remove('show');
+                clearTimeout(pointerTimer);
+                pointerTimer = setTimeout(() => document.body.classList.add('pointer-idle'), 2500);
+            });
+        } else {
+            // iPhone など全画面に対応していないブラウザ
+            fullscreenBtn.hidden = true;
+        }
 
         layoutSelect.addEventListener('change', (e) => {
             layoutMode = e.target.value;
@@ -885,7 +1036,6 @@
             updateImageSizes();
         });
 
-        let resizeTimer;
         window.addEventListener('resize', () => {
             updateGridLayout();
             clearTimeout(resizeTimer);
