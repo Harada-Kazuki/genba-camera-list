@@ -4,6 +4,10 @@ main = "worker.js"
 # ダッシュボードで設定した環境変数（SITE_* など）を wrangler deploy で消さない
 keep_vars = true
 
+# デプロイされている版を /api/health で確認できるようにする
+[version_metadata]
+binding = "CF_VERSION_METADATA"
+
 [assets]
 directory = "./public"
 binding = "ASSETS"

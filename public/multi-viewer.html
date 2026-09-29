@@ -474,6 +474,11 @@
                 <span class="status-dot" id="globalStatus"></span>
                 <span id="globalStatusText">CONNECTING</span>
             </div>
+            <span class="fps-label">LAYOUT:</span>
+            <select class="fps-select" id="layoutSelect">
+                <option value="square" selected>標準 (3×3 など)</option>
+                <option value="fit">画面に合わせて最大化</option>
+            </select>
             <span class="fps-label">VIEW:</span>
             <select class="fps-select" id="fitSelect">
                 <option value="cover" selected>パネル全体 (端カット)</option>
@@ -502,6 +507,7 @@
         const gridContainer = document.getElementById('gridContainer');
         const fpsSelect = document.getElementById('fpsSelect');
         const fitSelect = document.getElementById('fitSelect');
+        const layoutSelect = document.getElementById('layoutSelect');
         const titleElement = document.getElementById('title');
         const globalStatus = document.getElementById('globalStatus');
         const globalStatusText = document.getElementById('globalStatusText');
@@ -528,6 +534,16 @@
         } catch (e) {}
         fitSelect.value = fitMode;
 
+        // 並べ方: square = 正方形に近いマス目（9台なら3×3、8台なら3・3・2）/ fit = 映像が最大になる並べ方
+        const LAYOUT_MODES = ['square', 'fit'];
+        const LAYOUT_STORAGE_KEY = 'multiviewLayout';
+        let layoutMode = 'square';
+        try {
+            const saved = localStorage.getItem(LAYOUT_STORAGE_KEY);
+            if (LAYOUT_MODES.includes(saved)) layoutMode = saved;
+        } catch (e) {}
+        layoutSelect.value = layoutMode;
+
         // 映像の縦横比（最初の画像が届いたら実際の値に置き換える）
         let videoAspect = 16 / 9;
 
@@ -541,7 +557,13 @@
         // パネル全体モードで映像を切り取る上限（縦横それぞれ20%まで）
         const MAX_CROP = 0.2;
 
-        // 映像が最も大きく映る列数・段数とパネルの大きさを決める。
+        // 標準の列数: 横長の画面なら 1, 2×1, 2×2, 3×3, 4×4...（縦長の画面なら行と列を入れ替える）
+        function squareColumns(count, width, height) {
+            const side = Math.ceil(Math.sqrt(count));
+            return width >= height ? side : Math.ceil(count / side);
+        }
+
+        // 列数・段数とパネルの大きさを決める（最大化モードでは映像が最も大きく映る列数を選ぶ）。
         // パネル全体: 切り取りが上限を超えないようパネルの縦横比を映像に寄せる
         // 映像全体: パネルを映像と同じ縦横比にする（余りは外側の余白）
         // 引き伸ばし: 画面いっぱいに並べる
@@ -551,8 +573,11 @@
             const availableHeight = gridContainer.clientHeight - GRID_PADDING * 2;
             const minFit = fitMode === 'cover' ? 1 - MAX_CROP : fitMode === 'contain' ? 1 : 0;
             let best = null;
+            const candidates = layoutMode === 'square'
+                ? [squareColumns(count, availableWidth, availableHeight)]
+                : Array.from({ length: count }, (_, i) => i + 1);
 
-            for (let cols = 1; cols <= count; cols++) {
+            for (const cols of candidates) {
                 const rows = Math.ceil(count / cols);
                 let width = (availableWidth - GRID_GAP * (cols - 1)) / cols;
                 let height = (availableHeight - GRID_GAP * (rows - 1)) / rows;
@@ -839,6 +864,15 @@
         fpsSelect.addEventListener('change', (e) => {
             refreshRate = parseInt(e.target.value, 10);
             cameras.forEach(camera => camera.feed.setInterval(refreshRate));
+        });
+
+        layoutSelect.addEventListener('change', (e) => {
+            layoutMode = e.target.value;
+            try {
+                localStorage.setItem(LAYOUT_STORAGE_KEY, layoutMode);
+            } catch (err) {}
+            updateGridLayout();
+            updateImageSizes();
         });
 
         fitSelect.addEventListener('change', (e) => {

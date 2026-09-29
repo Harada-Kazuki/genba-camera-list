@@ -1,5 +1,8 @@
 // 改善版 Worker - 監視カメラマルチビュー最適化
 
+// コードの版（変更のたびに更新。/api/health で確認できる）
+const APP_RELEASE = '2026-09-29 layout-square';
+
 // HMAC鍵の生成はリクエストごとに行うと無駄なのでキャッシュする
 const hmacKeys = new Map();
 
@@ -255,6 +258,10 @@ export default {
       return new Response(JSON.stringify({
         status: 'ok',
         worker: 'running',
+        release: APP_RELEASE,
+        // wrangler deploy した日時と版ID（Cloudflareが自動で付ける）
+        deployedAt: env.CF_VERSION_METADATA?.timestamp || null,
+        versionId: env.CF_VERSION_METADATA?.id || null,
         method: request.method,
         pathname: url.pathname,
         timestamp: new Date().toISOString()
