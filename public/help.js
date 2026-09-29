@@ -1,229 +1,440 @@
-// AIヘルプアシスタント
+// AIヘルプアシスタント（AI.Harada）
+//
+// - サーバーに ANTHROPIC_API_KEY が設定されていれば Claude が答え、頼まれた画面操作も行う
+// - 未設定・接続できないときは、この中の知識と簡単な言い回しの解釈で答える（無料・即答）
 const helpButton = document.getElementById('helpButton');
 const helpPanel = document.getElementById('helpPanel');
 const helpClose = document.getElementById('helpClose');
 const helpChat = document.getElementById('helpChat');
 const helpInput = document.getElementById('helpInput');
 const helpSend = document.getElementById('helpSend');
+const helpModeBadge = document.getElementById('helpModeBadge');
+
+// ---- 使い方の知識 ----
+// キーワードは部分一致。重みは文字数（['語', 重み] で指定も可）。話題の中心を表す語ほど重くする
 
 const knowledgeBase = {
     login: {
+        label: 'ログイン',
+        keywords: ['ログイン', 'login', '認証', 'パスワード', 'user id', 'ユーザーid', 'authentication', 'サインイン', '入れない'],
         answer: `**ログイン方法**
 
-1. 画面に表示される「User ID」と「Password」を入力してください
-2. 「ACCESS」ボタンをクリック
-3. 認証が成功すると、カメラ一覧画面に移動します
+1. 「User ID」と「Password」を入力
+2. 「ACCESS」をクリック
 
-**トラブルシューティング:**
-- 「Authentication Failed」と表示される場合は、IDまたはパスワードが間違っています
-- 何度も失敗するとレート制限がかかることがあります（1分間に10回まで）`,
-        actions: ['map', 'search']
+**うまくいかないとき:**
+- 「Authentication Failed」→ ID かパスワードが違います
+- 何度も失敗すると一時的に受け付けなくなります（1分間に10回まで）。1分待って再度お試しください`,
+        actions: ['map', 'trouble']
     },
     map: {
-        answer: `**マップビューの使い方**
+        label: 'マップ',
+        keywords: ['マップ', '地図', 'map', 'streetmap', 'マーカー', 'ピン', 'ズーム', '拡大', '縮小'],
+        answer: `**マップの使い方**
 
-📍 **基本操作:**
-- マウスホイール/ピンチで拡大・縮小
-- ドラッグで地図を移動
-- カメラマーカーをクリックで詳細表示
+- ホイール／ピンチで拡大・縮小、ドラッグで移動
+- 📹 をクリックすると「+ SELECT」「OPEN CAMERA」
+- 拡大率が低いと同じ現場のカメラは数字入りの丸（グループ）にまとまります
+- 右の CAMERA LIST のカメラ名をクリックすると、その場所へ移動します
+- 選択中のカメラは緑の枠と ✓ で表示されます
+- 表示位置と StreetMap／CAD の切り替えは次回も引き継がれます`,
+        actions: ['selection', 'cad', 'group']
+    },
+    selection: {
+        label: 'カメラの選び方',
+        keywords: ['選択', '選び', '選ぶ', 'セレクト', 'select', 'チェック', '+ all', 'clear', 'クリア', '解除', '外す', '全選択', 'まとめて'],
+        answer: `**カメラの選び方**
 
-📹 **マーカーの種類:**
-- 通常マーカー（📹）: 個別カメラ
-- グループマーカー（数字付き円）: 複数カメラのグループ
-- 青い波紋: ACTIVEカメラ
+- 各カメラの「+」「+ SELECT」で選択（もう一度押すと解除）
+- CAMERA LIST の「**+ ALL**」で現場（グループ）ごとにまとめて選択
+- 地図のグループをクリック →「**SELECT ALL**」でも一括選択
+- CAMERA LIST 上部の「**CLEAR**」で選択をすべて解除
+- 最大30台まで。選択はブラウザに保存され、戻ってきても残ります
 
-**TIPS:**
-- ズームレベル16以上でグループが個別表示されます
-- サイドバーからカメラ名をクリックすると、その場所にジャンプします`,
-        actions: ['multiview', 'cad']
+💬 ここで「新須崎を全部選んで」「選択を解除して」と話しかけても操作できます`,
+        actions: ['multiview', 'group']
     },
     multiview: {
-        answer: `**マルチビュー機能**
+        label: 'マルチビュー',
+        keywords: [['マルチビュー', 4], 'multi', '複数', '同時', 'view n', '一度に', '分割'],
+        answer: `**マルチビュー（複数カメラの同時表示）**
 
-複数のカメラを同時に表示できます。
+1. カメラを選択（最大30台）
+2. 右上の「**VIEW N CAMERAS**」をクリック
 
-📺 **使い方:**
-1. 「+」「+ SELECT」ボタンで選択（最大30台）
-   - CAMERA LIST の「+ ALL」でグループをまとめて選択
-   - 「CLEAR」で選択をすべて解除
-2. 画面上部の「VIEW X CAMERAS」ボタンをクリック
-3. 選択したカメラが同時に表示されます
+**画面の操作:**
+- タイルを**ドラッグして別のタイルに重ねる**と入れ替え（並び順は保存）
+- × で閉じる、ダブルクリックで1台を大きく表示
+- 上部の LAYOUT／VIEW／FPS で並び方・表示方法・更新頻度を変更
 
-⚙️ **便利な機能:**
-- 選択はブラウザに保存され、戻ってきても残ります
-- カメラをドラッグ＆ドロップで入れ替え（並び順も保存）
-- VIEW で表示方法を切り替え（パネル全体 / 映像全体 / 引き伸ばし）
-- FPS（更新頻度）を調整可能
-- カメラをダブルクリックで単独表示に切り替え
+**NOTE:** Safie のカメラは Safie の画面が別ウィンドウで開きます`,
+        actions: ['layout', 'status', 'fps']
+    },
+    layout: {
+        label: '並び方・表示',
+        keywords: [['レイアウト', 8], ['layout', 8], ['並び', 6], ['並べ', 6], ['配置', 4], '3×3', '3x3', ['アスペクト', 6], '黒帯', '余白', 'はみ出', '切れ', 'パネル', ['入れ替', 6], ['ドラッグ', 6], '順番', '広げ', 'いっぱい', ['表示方法', 6]],
+        answer: `**マルチビューの並び方・表示方法**
 
-**NOTE:** Safieカメラは専用ダッシュボードが開きます`,
-        actions: ['search', 'viewer']
+**LAYOUT（並び方）:**
+- 標準: 9台なら3×3、8台なら3・3・2 のようなマス目
+- 画面に合わせて最大化: 映像が一番大きく映る並び
+
+**VIEW（表示方法）:**
+- パネル全体: パネルいっぱいに表示（端を最大2割カット）
+- 映像全体: 切らずに全体を表示（余白が出ます）
+- 引き伸ばし: 画面いっぱいに伸ばす（縦横比が変わります）
+
+**並べ替え:** タイルをドラッグして別のタイルに重ねると入れ替わります。設定と並び順はブラウザに記憶されます`,
+        actions: ['multiview', 'status']
+    },
+    status: {
+        label: '表示の意味',
+        keywords: ['stream', 'snapshot', 'ストリーム', 'スナップショット', 'reconnecting', '再接続', '赤', '黄色', '緑', '丸', 'ランプ', 'last', 'connection error', 'unstable', '意味'],
+        answer: `**カメラ表示の意味**
+
+**タイル右下:**
+- STREAM: 動画で受信中
+- SNAPSHOT: 静止画を順番に取得中（動画に対応していないカメラなど。正常です）
+
+**右上の丸:**
+- 緑: 正常／黄: 不安定／赤: 接続できていない
+
+**「RECONNECTING #回数 · LAST 時刻」**
+最後に映った画像を表示したまま、自動で再接続しています（最大15秒おき）。「CONNECTION ERROR」の枠をクリックすると今すぐ再接続します`,
+        actions: ['trouble', 'multiview']
     },
     search: {
+        label: '検索',
+        keywords: ['検索', '探す', '探し', 'サーチ', 'search', '絞り込', '見つから'],
         answer: `**検索機能**
 
-🔍 **使い方:**
-- 画面上部の検索ボックスにカメラ名を入力
-- リアルタイムで絞り込み表示されます
-- 部分一致で検索可能
+画面上部の「SEARCH LOCATION...」にカメラ名の一部を入力すると、一覧・CAMERA LIST が絞り込まれます。
 
-**検索のコツ:**
-- グループ名で検索すると、関連カメラがまとめて表示されます
-- 「ACTIVE」で稼働中のカメラだけを絞り込めます`,
+- 例:「新須崎」「05」「Yokkaichi」
+- 検索中は CAMERA LIST のグループが自動で開きます
+- ✕ または文字を消すと元に戻ります`,
         actions: ['map', 'list']
     },
     cad: {
-        answer: `**CADビュー（平面図表示）**
+        label: 'CAD表示',
+        keywords: ['cad', '平面図', '図面', 'キャド', 'フロア', '配置図'],
+        answer: `**CAD View（現場の平面図）**
 
-🏗️ **使い方:**
-1. マップビューで「CAD View」ボタンをクリック
-2. 現場の平面図上にカメラ位置が表示されます
+1. マップ左上の「CAD View」をクリック
+2. 平面図の上にカメラの位置と番号（例: 05）が表示されます
 
-**操作方法:**
-- マウスホイールで拡大・縮小
-- ドラッグで移動
-- カメラアイコンをクリックで詳細表示
-- CAMERA LIST のカメラ名をクリックすると図面上の位置を表示
-- 右上のコントロールボタンで操作
-
-**凡例:**
-- 青く光るマーカー: ACTIVEカメラ
-- 緑の枠と ✓: 選択中のカメラ
-- 通常マーカー: その他のカメラ`,
-        actions: ['map', 'multiview']
+**操作:**
+- ホイールで拡大・縮小、ドラッグで移動、右上のボタンでリセット・全画面
+- カメラをクリック →「+ SELECT」「OPEN CAMERA」
+- CAMERA LIST のカメラ名をクリックすると、図面上のそのカメラが動いて位置を示します
+- 緑の枠と ✓ は選択中、青く光るのは ACTIVE カメラ`,
+        actions: ['map', 'selection']
     },
     list: {
-        answer: `**リストビュー**
+        label: 'リスト表示',
+        keywords: ['リスト', '一覧', 'list', 'カード', 'コピー', 'copy', 'パス', 'pass'],
+        answer: `**LIST VIEW（カード一覧）**
 
-📋 **カメラ一覧の見方:**
-- カード形式でカメラ情報を表示
-- ACTIVEカメラは青いラインで強調表示
-- ID・パスワードは「COPY」ボタンで簡単コピー
-
-**アクション:**
-- 「OPEN CAMERA」: 個別カメラ表示
 - 「+ SELECT」: マルチビュー用に選択
-- カード全体が選択可能状態になります`,
+- 「OPEN CAMERA」: 1台を表示
+- ID・PASS は「COPY」でコピー
+- 右上の「VIEW N CAMERAS」でマルチビューを開けます`,
         actions: ['map', 'multiview']
     },
     viewer: {
-        answer: `**個別カメラビューアー**
+        label: 'カメラ表示',
+        keywords: ['単体', '1台', '一台', '大きく', 'ビューア', 'viewer', '全画面', 'フルスクリーン', 'ズーム', '🔍'],
+        answer: `**カメラ単体の表示**
 
-📹 **機能:**
-- リアルタイム映像表示（デフォルト5FPS）
-- FPS調整: 1〜30FPSで変更可能
-- ズーム機能: ホイールまたはボタンで操作
-- 全画面表示対応
-
-**操作方法:**
-- 🔍ボタン: ズームモード切替
-- ⛶ボタン: 全画面表示
-- ズーム時: ドラッグで移動可能
-- ダブルクリック: ズームトグル
-
-**TIPS:** 
-- 接続エラーが続く場合は「RETRY」ボタンをクリック
-- FPSを下げると通信量が減ります`,
-        actions: ['multiview', 'map']
+- FPS（更新回数）を右上で変更
+- 🔍: ズーム（ホイール・ドラッグで移動）
+- ⛶: 全画面表示
+- つながらないときは「RETRY CONNECTION」
+- マルチビューでタイルをダブルクリックしても開けます`,
+        actions: ['fps', 'trouble']
     },
     group: {
-        answer: `**グループマーカー機能**
+        label: 'グループ',
+        keywords: ['グループ', 'group', '現場ごと', 'まとまって', '数字の丸', 'クラスタ'],
+        answer: `**グループ（現場ごとのまとまり）**
 
-👥 **グループ表示:**
-- 同じグループのカメラは自動的にまとめて表示されます
-- グループマーカーをクリックすると、所属カメラの一覧が表示されます
+カメラ名の「_」より前（例: 新須崎橋_05 → 新須崎橋）が同じカメラは1つのグループになります。
 
-**グループ操作:**
-- 「SELECT ALL」: グループ全体を一括選択
-- 個別カメラの選択・表示も可能
-- ACTIVEカメラの数が表示されます
-
-**自動クラスタリング:**
-- ズームアウト時: グループ表示
-- ズームイン時: 個別表示に切り替わります`,
-        actions: ['map', 'multiview']
+- 地図を縮小すると数字入りの丸にまとまり、クリックで一覧と「SELECT ALL」
+- CAMERA LIST ではグループごとに開閉でき、「+ ALL」でまとめて選択`,
+        actions: ['selection', 'map']
     },
     active: {
-        answer: `**ACTIVEカメラについて**
+        label: 'ACTIVE表示',
+        keywords: ['active', 'アクティブ', '稼働', '青く', '光って', '波紋'],
+        answer: `**ACTIVE カメラ**
 
-✨ **ACTIVEカメラとは:**
-現在稼働中・重要なカメラを示すマーカーです。
+稼働中・重要なカメラの印です。
 
-**表示の特徴:**
-- 青い波紋エフェクト（ソナー）
-- 「ACTIVE」バッジ表示
-- サイドバーでも強調表示
+- 地図・図面で青い波紋と「ACTIVE」バッジ
+- CAMERA LIST でも強調表示
 
-**フィルタリング:**
-- 検索で「ACTIVE」と入力すると、稼働中のカメラだけを表示できます`,
-        actions: ['search', 'map']
+💬「アクティブなカメラは？」と聞くと一覧で答えます`,
+        actions: ['map', 'search']
     },
     fps: {
-        answer: `**FPS（更新頻度）設定**
+        label: 'FPS設定',
+        keywords: ['fps', '更新', 'フレーム', 'コマ', 'カクカク', '滑らか', 'なめらか', '頻度'],
+        answer: `**FPS（1秒あたりの更新回数）**
 
-⚡ **FPSとは:**
-1秒間に何回画像を更新するかの設定です。
+- マルチビュー: 1〜5 FPS（おすすめ 1 FPS）
+- 単体表示: 1〜30 FPS（初期 2 FPS）
 
-**推奨設定:**
-- **30 FPS**: 高速監視（通信量大）
-- **5 FPS**: 通常監視（デフォルト・推奨）
-- **1 FPS**: 低速確認（通信量小）
-
-**使い分け:**
-- リアルタイム監視: 15〜30 FPS
-- 定期確認: 5 FPS
-- 通信節約: 1〜2 FPS
-
-**注意:** FPSが高いほど通信量が増加します`,
-        actions: ['viewer', 'multiview']
+FPS を上げると動きは滑らかになりますが、現場の回線を多く使います。台数が多いときや回線が弱い現場では低めがおすすめです`,
+        actions: ['trouble', 'multiview']
     },
-    error: {
-        answer: `**エラー対処法**
+    trouble: {
+        label: 'トラブル対処',
+        keywords: [['全カメラ', 8], ['全部赤', 8], ['赤く', 6], 'エラー', 'error', '映らない', '見えない', '表示されない', '動かない', 'つながらない', '繋がらない', '真っ黒', '止まる', '止まった', '遅い', '重い', 'おかしい', '困', 'トラブル', '直らない', '不具合', '反映'],
+        answer: `**トラブル対処**
 
-❌ **よくあるエラー:**
+**全カメラが赤・再接続中**
+→ 現場の回線（モバイルルーター等）や電源の問題が多いです。別の現場のカメラが映るか確認してください。自動で再接続を続けるので、回線が戻れば復帰します
 
-**1. 「Authentication Failed」**
-→ IDまたはパスワードを確認してください
+**1台だけ映らない**
+→ そのカメラの電源・配線を確認
 
-**2. 「Connection Error」**
-→ カメラが停止しているか、ネットワークエラーです
-→ 「RETRY」ボタンで再試行
+**動きが遅い・カクカク**
+→ FPS を下げる、同時表示の台数を減らす
 
-**3. 「Too many requests」**
-→ レート制限に達しました。1分待ってから再試行してください
+**画面が新しくならない**
+→ Ctrl+F5（Mac は Cmd+Shift+R）で再読み込み
 
-**4. 画像が表示されない**
-→ ブラウザのキャッシュをクリア
-→ 別のブラウザで試す
-
-**5. 動作が重い**
-→ FPSを下げる
-→ 同時表示カメラ数を減らす`,
-        actions: ['login', 'viewer']
+**ログインできない**
+→ ID・パスワードを確認。何度も失敗したら1分待つ`,
+        actions: ['status', 'fps', 'login']
     }
 };
 
-const actionLabels = {
-    login: 'ログイン',
-    map: 'マップ',
-    multiview: 'マルチビュー',
-    search: '検索',
-    cad: 'CAD表示',
-    list: 'リスト表示',
-    viewer: 'カメラ表示',
-    group: 'グループ',
-    active: 'ACTIVE表示',
-    fps: 'FPS設定',
-    error: 'エラー対処'
-};
+const HOW_TO_PATTERN = /(方法|やり方|どうやって|どうすれ|どうしたら|仕方|とは|って何|ってなに|使い方|教えて|できる[?？]?$|できますか)/;
 
-helpButton.addEventListener('click', () => {
-    helpPanel.classList.toggle('show');
-});
+function normalize(text) {
+    return text.normalize('NFKC').toLowerCase();
+}
 
-helpClose.addEventListener('click', () => {
-    helpPanel.classList.remove('show');
-});
+function findTopic(question) {
+    const q = normalize(question);
+    let best = null;
+    let bestScore = 0;
+    for (const [key, topic] of Object.entries(knowledgeBase)) {
+        let score = 0;
+        topic.keywords.forEach(entry => {
+            const [word, weight] = Array.isArray(entry) ? entry : [entry, entry.length];
+            if (q.includes(normalize(word))) score += weight;
+        });
+        if (score > bestScore) {
+            bestScore = score;
+            best = key;
+        }
+    }
+    return best;
+}
+
+// ---- 画面のカメラ情報を使った答えと操作（AIなしでも動く） ----
+
+function ui() {
+    return window.HaradaUI && window.HaradaUI.ready() ? window.HaradaUI : null;
+}
+
+function groupsOf(sites) {
+    const groups = new Map();
+    sites.forEach(site => {
+        const name = window.HaradaUI.groupName(site);
+        if (!groups.has(name)) groups.set(name, []);
+        groups.get(name).push(site);
+    });
+    return groups;
+}
+
+// 「新須崎」→「新須崎橋」のように、グループ名の先頭部分が質問に含まれていれば一致とみなす
+function findGroup(q, groups) {
+    let best = null;
+    let bestLength = 0;
+    groups.forEach((sites, name) => {
+        const n = normalize(name);
+        const minLength = /^[\x00-\x7f]+$/.test(n) ? 3 : 2;
+        for (let len = n.length; len >= minLength && len > bestLength; len--) {
+            if (q.includes(n.slice(0, len))) {
+                best = name;
+                bestLength = len;
+                break;
+            }
+        }
+    });
+    return best;
+}
+
+function findCameras(q, sites, groupName, groups) {
+    const exact = sites.filter(site => q.includes(normalize(site.name)));
+    if (exact.length) return exact;
+    if (!groupName) return [];
+    // 「新須崎の5番」「05と06」のような番号指定
+    const numbers = [...q.matchAll(/(\d{1,3})\s*(番|号|台目)?/g)].map(m => parseInt(m[1], 10));
+    if (!numbers.length) return [];
+    return groups.get(groupName).filter(site => {
+        const m = site.name.match(/(\d+)\s*$/);
+        return m && numbers.includes(parseInt(m[1], 10));
+    });
+}
+
+function namesText(sites, limit = 12) {
+    const names = sites.map(site => site.name);
+    return names.length > limit ? `${names.slice(0, limit).join('、')} ほか${names.length - limit}台` : names.join('、');
+}
+
+function localIntent(question) {
+    const h = ui();
+    if (!h) return null;
+    const q = normalize(question);
+    const sites = h.sites();
+    const groups = groupsOf(sites);
+    const groupName = findGroup(q, groups);
+    const targets = findCameras(q, sites, groupName, groups);
+    const groupSites = groupName ? groups.get(groupName) : [];
+    const isHowTo = HOW_TO_PATTERN.test(q);
+    const selected = () => h.selectedIds().map(id => sites.find(s => s.id === id)).filter(Boolean);
+    const after = () => `（選択中 ${h.selectedIds().length}台）`;
+
+    // 選択の解除
+    if (!isHowTo && /(解除|外して|はずして|外す|クリア|リセット|やめ)/.test(q)) {
+        const remove = targets.length ? targets : groupSites;
+        if (remove.length) {
+            const ids = remove.map(s => s.id);
+            h.setSelection(h.selectedIds().filter(id => !ids.includes(id)));
+            return { text: `${targets.length ? namesText(remove) : groupName} の選択を外しました${after()}` };
+        }
+        if (/(選択|全部|すべて|全て|ぜんぶ)/.test(q)) {
+            h.setSelection([]);
+            return { text: '選択をすべて解除しました。' };
+        }
+    }
+
+    const wantsSelect = /(選択|選んで|えらんで|選ぶ|追加|入れて|チェック)/.test(q);
+    const wantsOpen = /(マルチビュー|開いて|ひらいて|開く|見せて|映して|表示して|見たい)/.test(q);
+
+    // 1台だけ開く（「新須崎の05を見せて」）
+    if (!isHowTo && wantsOpen && !wantsSelect && !/マルチ/.test(q) && targets.length === 1) {
+        return { text: `${targets[0].name} を開くボタンです。`, buttons: [{ type: 'open_camera', id: targets[0].id }] };
+    }
+
+    // 選択・マルチビューで開く
+    if (!isHowTo && (wantsSelect || wantsOpen) && (targets.length || groupSites.length)) {
+        const add = (targets.length ? targets : groupSites).filter(h.canSelect);
+        if (!add.length) {
+            return { text: `${targets.length ? namesText(targets) : groupName} はマルチビューに追加できないカメラ（外部リンク等）です。` };
+        }
+        const before = h.selectedIds();
+        const next = /(だけ|のみ)/.test(q) ? add.map(s => s.id) : [...before, ...add.map(s => s.id).filter(id => !before.includes(id))];
+        const count = h.setSelection(next);
+        const skipped = next.length > count ? `\n上限${h.maxSelection}台のため、一部は選択できませんでした。` : '';
+        return {
+            text: `${targets.length ? namesText(add) : `${groupName} の${add.length}台`}を選択しました${after()}${skipped}`,
+            buttons: [{ type: 'open_multiview' }]
+        };
+    }
+
+    // 場所を示す
+    if (!isHowTo && /(どこ|場所|位置|ある\?|あります)/.test(q) && targets.length) {
+        const target = targets[0];
+        if (!target.lat && target.cadX === null) {
+            return { text: `${target.name} には地図・図面上の位置が登録されていません。` };
+        }
+        h.showCamera(target.id);
+        return { text: `${target.name} の位置を表示しました。` };
+    }
+
+    // 台数・ACTIVE・選択中のカメラ
+    if (/(選択中|選んでる|選んでいる|選択して(い|る))/.test(q) && !wantsOpen) {
+        const list = selected();
+        return {
+            text: list.length ? `選択中は ${list.length}台です:\n${namesText(list, 30)}` : '今は何も選択されていません。',
+            buttons: list.length ? [{ type: 'open_multiview' }] : []
+        };
+    }
+    if (/(active|アクティブ|稼働)/.test(q) && /(どれ|どの|一覧|教えて|は\?|は$|何台|なんだい|ある)/.test(q) && !isHowTo) {
+        const pool = groupSites.length ? groupSites : sites;
+        const actives = pool.filter(s => s.isActive);
+        return { text: actives.length ? `${groupName ? `${groupName} の` : ''}ACTIVE カメラは ${actives.length}台です:\n${namesText(actives, 30)}` : `${groupName ? `${groupName} には` : ''}ACTIVE のカメラはありません。` };
+    }
+    if (/(何台|なんだい|台数|いくつ|何個)/.test(q)) {
+        if (groupName) {
+            const actives = groupSites.filter(s => s.isActive).length;
+            return { text: `${groupName} のカメラは ${groupSites.length}台です${actives ? `（うち ACTIVE ${actives}台）` : ''}。` };
+        }
+        return { text: `登録されているカメラは全部で ${sites.length}台（${groups.size}現場）です。` };
+    }
+    return null;
+}
+
+// ---- Claude（サーバー側）への問い合わせ ----
+
+let aiEnabled = false;
+const conversation = [];
+
+async function checkAi() {
+    if (!localStorage.getItem('authToken')) return;
+    try {
+        const response = await fetch('/api/help/status', { cache: 'no-store' });
+        const data = await response.json();
+        aiEnabled = !!data.ai;
+    } catch (e) {
+        aiEnabled = false;
+    }
+    if (helpModeBadge) {
+        helpModeBadge.textContent = aiEnabled ? 'Claude' : '';
+        helpModeBadge.style.display = aiEnabled ? '' : 'none';
+    }
+}
+
+async function askAi(question) {
+    const token = localStorage.getItem('authToken');
+    const h = ui();
+    const response = await fetch('/api/help', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({
+            messages: [...conversation, { role: 'user', content: question }].slice(-12),
+            context: h ? { selectedIds: h.selectedIds(), view: h.currentView() } : {}
+        })
+    });
+    if (response.status === 501) aiEnabled = false;
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+}
+
+function applyAiActions(actions) {
+    const h = ui();
+    const buttons = [];
+    (actions || []).forEach(action => {
+        if (!h) return;
+        if (action.type === 'set_selection') h.setSelection(action.ids || []);
+        if (action.type === 'show_camera') h.showCamera(action.id);
+        if (action.type === 'open_multiview_button') buttons.push({ type: 'open_multiview' });
+        if (action.type === 'open_camera_button') buttons.push({ type: 'open_camera', id: action.id });
+    });
+    return buttons;
+}
+
+// ---- 表示 ----
+
+function escapeHtml(text) {
+    return text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function formatText(text) {
+    return escapeHtml(text)
+        .replace(/\*\*(.+?)\*\*/g, '<strong style="color: #22c55e;">$1</strong>')
+        .replace(/\n/g, '<br>');
+}
+
+function scrollToBottom() {
+    helpChat.scrollTop = helpChat.scrollHeight;
+}
 
 function addUserMessage(text) {
     const message = document.createElement('div');
@@ -231,11 +442,12 @@ function addUserMessage(text) {
     message.innerHTML = `
         <div class="chat-avatar user-avatar">👤</div>
         <div class="chat-content">
-            <div class="chat-bubble user-bubble">${text}</div>
+            <div class="chat-bubble user-bubble"></div>
         </div>
     `;
+    message.querySelector('.user-bubble').textContent = text;
     helpChat.appendChild(message);
-    helpChat.scrollTop = helpChat.scrollHeight;
+    scrollToBottom();
 }
 
 function addTypingIndicator() {
@@ -253,7 +465,7 @@ function addTypingIndicator() {
         </div>
     `;
     helpChat.appendChild(typing);
-    helpChat.scrollTop = helpChat.scrollHeight;
+    scrollToBottom();
 }
 
 function removeTypingIndicator() {
@@ -261,100 +473,108 @@ function removeTypingIndicator() {
     if (typing) typing.remove();
 }
 
-function addAssistantMessage(text, actions) {
+function buttonLabel(button) {
+    if (button.type === 'open_multiview') {
+        const h = ui();
+        return `▶ マルチビューを開く${h ? `（${h.selectedIds().length}台）` : ''}`;
+    }
+    const site = ui()?.sites().find(s => s.id === button.id);
+    return `▶ ${site ? site.name : 'カメラ'} を開く`;
+}
+
+// topics: 関連する使い方の話題ボタン / buttons: 画面を開くボタン
+function addAssistantMessage(text, topics, buttons, note) {
     const message = document.createElement('div');
     message.className = 'chat-message';
-    
-    const formattedText = text
-        .replace(/\*\*(.*?)\*\*/g, '<strong style="color: #22c55e;">$1</strong>')
-        .replace(/\n/g, '<br>');
-    
-    let actionsHtml = '';
-    if (actions && actions.length > 0) {
-        const actionButtons = actions.map(action => {
-            const label = actionLabels[action] || action;
-            return '<button class="quick-btn" data-question="' + action + '">' + label + '</button>';
-        }).join('');
-        actionsHtml = '<div class="quick-actions">' + actionButtons + '</div>';
-    }
-    
+
+    const actionButtons = (buttons || []).map(button =>
+        `<button class="quick-btn ai-action-btn" data-action="${button.type}" data-id="${escapeHtml(button.id || '')}">${escapeHtml(buttonLabel(button))}</button>`
+    );
+    const topicButtons = (topics || []).filter(key => knowledgeBase[key]).map(key =>
+        `<button class="quick-btn" data-question="${key}">${knowledgeBase[key].label}</button>`
+    );
+    const all = [...actionButtons, ...topicButtons];
+
     message.innerHTML = `
         <div class="chat-avatar assistant-avatar">👾</div>
         <div class="chat-content">
-            <div class="chat-bubble assistant-bubble">${formattedText}</div>
-            ${actionsHtml}
+            <div class="chat-bubble assistant-bubble">${formatText(text)}${note ? `<div class="chat-note">${escapeHtml(note)}</div>` : ''}</div>
+            ${all.length ? `<div class="quick-actions">${all.join('')}</div>` : ''}
         </div>
     `;
     helpChat.appendChild(message);
-    helpChat.scrollTop = helpChat.scrollHeight;
+    scrollToBottom();
 }
 
-function handleQuestion(question) {
-    const lowerQuestion = question.toLowerCase();
-    
-    for (const key in knowledgeBase) {
-        if (lowerQuestion.includes(key) || 
-            (actionLabels[key] && lowerQuestion.includes(actionLabels[key].toLowerCase()))) {
-            return knowledgeBase[key];
-        }
-    }
-    
-    if (lowerQuestion.includes('ログイン') || lowerQuestion.includes('認証')) {
-        return knowledgeBase.login;
-    }
-    if (lowerQuestion.includes('マップ') || lowerQuestion.includes('地図')) {
-        return knowledgeBase.map;
-    }
-    if (lowerQuestion.includes('マルチ') || lowerQuestion.includes('複数')) {
-        return knowledgeBase.multiview;
-    }
-    if (lowerQuestion.includes('検索') || lowerQuestion.includes('探す')) {
-        return knowledgeBase.search;
-    }
-    if (lowerQuestion.includes('cad') || lowerQuestion.includes('平面図')) {
-        return knowledgeBase.cad;
-    }
-    if (lowerQuestion.includes('リスト') || lowerQuestion.includes('一覧')) {
-        return knowledgeBase.list;
-    }
-    if (lowerQuestion.includes('カメラ') || lowerQuestion.includes('映像')) {
-        return knowledgeBase.viewer;
-    }
-    if (lowerQuestion.includes('グループ')) {
-        return knowledgeBase.group;
-    }
-    if (lowerQuestion.includes('active') || lowerQuestion.includes('稼働')) {
-        return knowledgeBase.active;
-    }
-    if (lowerQuestion.includes('fps') || lowerQuestion.includes('更新')) {
-        return knowledgeBase.fps;
-    }
-    if (lowerQuestion.includes('エラー') || lowerQuestion.includes('動かない') || lowerQuestion.includes('表示されない')) {
-        return knowledgeBase.error;
-    }
-    
-    return null;
+const FALLBACK_TEXT = `すみません、うまく答えられませんでした。
+
+次のような質問ができます:
+・「新須崎を全部選んで」「選択を解除して」
+・「新須崎の05はどこ？」「アクティブなカメラは？」
+・「マルチビューの並び方を変えたい」「全カメラが赤くなる」`;
+
+function localAnswer(question) {
+    const intent = localIntent(question);
+    if (intent) return { text: intent.text, buttons: intent.buttons };
+    const key = findTopic(question);
+    if (key) return { text: knowledgeBase[key].answer, topics: knowledgeBase[key].actions };
+    return { text: FALLBACK_TEXT, topics: ['selection', 'multiview', 'trouble', 'status'] };
 }
 
-function processQuestion(question) {
+let busy = false;
+
+async function processQuestion(question, { topicKey } = {}) {
+    if (busy) return;
+    busy = true;
+    helpSend.disabled = true;
     addUserMessage(question);
     addTypingIndicator();
-    
-    setTimeout(() => {
-        removeTypingIndicator();
-        
-        const answer = handleQuestion(question);
-        
-        if (answer) {
-            addAssistantMessage(answer.answer, answer.actions);
-        } else {
-            addAssistantMessage(
-                '申し訳ございません。その質問には対応していません。<br><br>以下のトピックについて質問できます：<br>・ログイン方法<br>・マップの使い方<br>・マルチビュー機能<br>・検索機能<br>・CAD表示<br>・カメラビューアー<br>・エラー対処法',
-                ['login', 'map', 'multiview', 'search']
-            );
+
+    try {
+        // 話題ボタンは手元の説明をすぐ出す
+        if (topicKey && knowledgeBase[topicKey]) {
+            await new Promise(resolve => setTimeout(resolve, 300));
+            removeTypingIndicator();
+            addAssistantMessage(knowledgeBase[topicKey].answer, knowledgeBase[topicKey].actions);
+            return;
         }
-    }, 800);
+
+        if (aiEnabled) {
+            try {
+                const result = await askAi(question);
+                removeTypingIndicator();
+                const buttons = applyAiActions(result.actions);
+                addAssistantMessage(result.reply, [], buttons);
+                conversation.push({ role: 'user', content: question }, { role: 'assistant', content: result.reply });
+                return;
+            } catch (e) {
+                console.warn('Help AI failed, using local answer:', e.message);
+                removeTypingIndicator();
+                const answer = localAnswer(question);
+                addAssistantMessage(answer.text, answer.topics, answer.buttons, aiEnabled ? 'AIに接続できなかったため、簡易回答です' : '');
+                return;
+            }
+        }
+
+        await new Promise(resolve => setTimeout(resolve, 400));
+        removeTypingIndicator();
+        const answer = localAnswer(question);
+        addAssistantMessage(answer.text, answer.topics, answer.buttons);
+    } finally {
+        busy = false;
+        helpSend.disabled = false;
+    }
 }
+
+// ---- イベント ----
+
+helpButton.addEventListener('click', () => {
+    helpPanel.classList.toggle('show');
+});
+
+helpClose.addEventListener('click', () => {
+    helpPanel.classList.remove('show');
+});
 
 helpSend.addEventListener('click', () => {
     const question = helpInput.value.trim();
@@ -364,16 +584,36 @@ helpSend.addEventListener('click', () => {
     }
 });
 
-helpInput.addEventListener('keypress', (e) => {
-    if (e.key === 'Enter') {
+helpInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing) {
         helpSend.click();
     }
 });
 
 helpChat.addEventListener('click', (e) => {
-    if (e.target.classList.contains('quick-btn')) {
-        const question = e.target.dataset.question;
-        const label = e.target.textContent;
-        processQuestion(label);
+    const button = e.target.closest('.quick-btn');
+    if (!button) return;
+    const h = ui();
+
+    if (button.dataset.action === 'open_multiview') {
+        if (h && h.selectedIds().length) h.openMultiView();
+        return;
     }
+    if (button.dataset.action === 'open_camera') {
+        if (h) h.openCamera(button.dataset.id);
+        return;
+    }
+    const key = button.dataset.question;
+    if (key) processQuestion(knowledgeBase[key] ? knowledgeBase[key].label : button.textContent, { topicKey: key });
 });
+
+// ヘルプを開いたときに AI が使えるか確認（ログイン後に開いた場合にも対応）
+let aiChecked = false;
+function checkAiOnce() {
+    if (aiChecked || !localStorage.getItem('authToken')) return;
+    aiChecked = true;
+    checkAi();
+}
+helpButton.addEventListener('click', checkAiOnce);
+document.getElementById('headerHelpBtn')?.addEventListener('click', checkAiOnce);
+checkAiOnce();

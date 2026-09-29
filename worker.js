@@ -1,7 +1,8 @@
 // 改善版 Worker - 監視カメラマルチビュー最適化
+import { answerHelpQuestion, isHelpAiConfigured, helpAiModel, HelpInputError, Anthropic } from './help-ai.js';
 
 // コードの版（変更のたびに更新。/api/health で確認できる）
-const APP_RELEASE = '2026-09-29 layout-square';
+const APP_RELEASE = '2026-09-29 harada-ai';
 
 // HMAC鍵の生成はリクエストごとに行うと無駄なのでキャッシュする
 const hmacKeys = new Map();
@@ -114,6 +115,13 @@ function jsonResponse(status, body, securityHeaders, extraHeaders = {}) {
       ...securityHeaders
     }
   });
+}
+
+async function isAuthorized(request, env) {
+  const authHeader = request.headers.get('Authorization');
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return false;
+  const TOKEN_SECRET = env.TOKEN_SECRET || 'default-secret-change-this';
+  return !!(await verifyToken(authHeader.substring(7), TOKEN_SECRET));
 }
 
 // 認証・カメラID・レート制限を確認して接続先カメラを返す（NGなら response を返す）
@@ -485,6 +493,52 @@ export default {
       }
     }
 
+    // Harada.AI（ヘルプ）が Claude を使えるか
+    if (url.pathname === '/api/help/status' && request.method === 'GET') {
+      return jsonResponse(200, {
+        ai: isHelpAiConfigured(env),
+        model: isHelpAiConfigured(env) ? helpAiModel(env) : null
+      }, securityHeaders, { 'Cache-Control': 'no-store' });
+    }
+    
+    // Harada.AI（ヘルプ）への質問。ANTHROPIC_API_KEY 未設定なら 501 を返し、ブラウザ側の簡易回答に任せる
+    if (url.pathname === '/api/help' && request.method === 'POST') {
+      if (!isHelpAiConfigured(env)) {
+        return jsonResponse(501, { error: 'AI not configured' }, securityHeaders);
+      }
+      if (!checkRateLimit(`help:${clientIP}`, 20, 60000)) {
+        return jsonResponse(429, { error: 'Too many requests' }, securityHeaders, { 'Retry-After': '30' });
+      }
+      if (!(await isAuthorized(request, env))) {
+        return jsonResponse(401, { error: 'Unauthorized' }, securityHeaders);
+      }
+      if (parseInt(request.headers.get('Content-Length') || '0', 10) > 64 * 1024) {
+        return jsonResponse(413, { error: 'Request too large' }, securityHeaders);
+      }
+      
+      try {
+        const result = await answerHelpQuestion(env, await request.json());
+        return jsonResponse(200, result, securityHeaders, { 'Cache-Control': 'no-store' });
+      } catch (e) {
+        if (e instanceof HelpInputError || e instanceof SyntaxError) {
+          return jsonResponse(400, { error: 'Invalid request' }, securityHeaders);
+        }
+        if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) {
+          console.error('Help AI: API key rejected', e.status);
+          return jsonResponse(502, { error: 'AI key rejected' }, securityHeaders);
+        }
+        if (e instanceof Anthropic.RateLimitError) {
+          return jsonResponse(429, { error: 'AI busy' }, securityHeaders, { 'Retry-After': '30' });
+        }
+        if (e instanceof Anthropic.APIError) {
+          console.error('Help AI: API error', e.status, e.message);
+          return jsonResponse(502, { error: 'AI unavailable' }, securityHeaders);
+        }
+        console.error('Help AI error:', e);
+        return jsonResponse(500, { error: 'Internal server error' }, securityHeaders);
+      }
+    }
+    
     // カメラ画像取得API（静止画1枚）
     if (url.pathname === '/api/camera/image' && request.method === 'GET') {
       try {

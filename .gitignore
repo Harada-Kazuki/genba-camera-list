@@ -3,3 +3,5 @@ cloudflare-vars-restore.json
 .env
 .dev.vars
 *.backup
+node_modules/
+.wrangler/

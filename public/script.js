@@ -92,6 +92,56 @@ function toggleGroupSelection(groupName, sites) {
     onSelectionChanged();
 }
 
+// ---- Harada.AI（help.js）から画面を操作するための窓口 ----
+
+function cameraViewerUrl(site) {
+    if (site.redirectUrl && site.redirectUrl.trim() !== '') return site.redirectUrl;
+    if (site.isSafie) return site.url || null;
+    return `viewer.html?cameraId=${encodeURIComponent(site.id)}&name=${encodeURIComponent(site.name)}`;
+}
+
+window.HaradaUI = {
+    ready: () => allSites.length > 0,
+    sites: () => allSites,
+    groupName: getGroupName,
+    canSelect,
+    maxSelection: MAX_SELECTION,
+    selectedIds: () => selectedCameras.map(cam => cam.id),
+
+    currentView() {
+        const listTab = document.querySelector('.tab[data-tab="list"]');
+        if (listTab && listTab.classList.contains('active')) return 'list';
+        return document.getElementById('cadContainer').style.display === 'block' ? 'cad' : 'map';
+    },
+
+    // 指定した ID だけを選択状態にする（選べないカメラ・上限超過分は除く）。選択数を返す
+    setSelection(ids) {
+        selectedCameras = [...new Set(ids)]
+            .map(id => allSites.find(site => site.id === id))
+            .filter(site => site && canSelect(site))
+            .slice(0, MAX_SELECTION)
+            .map(site => ({ id: site.id, name: site.name, isSafie: site.isSafie }));
+        onSelectionChanged();
+        return selectedCameras.length;
+    },
+
+    showCamera(cameraId) {
+        const mapTab = document.querySelector('.tab[data-tab="map"]');
+        if (mapTab && !mapTab.classList.contains('active')) mapTab.click();
+        focusCamera(cameraId);
+    },
+
+    openMultiView() {
+        openMultiView();
+    },
+
+    openCamera(cameraId) {
+        const site = allSites.find(s => s.id === cameraId);
+        const url = site && cameraViewerUrl(site);
+        if (url) openInNewWindow(url);
+    }
+};
+
 function clearSelection() {
     selectedCameras = [];
     onSelectionChanged();

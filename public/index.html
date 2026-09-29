@@ -107,7 +107,7 @@
     <button class="help-button" id="helpButton" type="button">?</button>
     <div class="help-panel" id="helpPanel">
         <div class="help-header">
-            <div class="help-title">AI HELP</div>
+            <div class="help-title">AI HELP <span class="help-mode-badge" id="helpModeBadge" style="display: none;"></span></div>
             <button class="help-close" id="helpClose">✕</button>
         </div>
         <div class="help-chat" id="helpChat">
@@ -117,14 +117,15 @@
                     <div class="chat-bubble assistant-bubble">
                         こんにちは！AI.Haradaです。
                         <br><br>
-                        このシステムの使い方をサポートします。何かお困りですか？
+                        使い方の質問のほか、「新須崎を全部選んで」「05はどこ？」「選択を解除して」のように話しかけると、画面の操作もお手伝いします。
                     </div>
                     <div class="quick-actions">
-                        <button class="quick-btn" data-question="login">ログイン方法</button>
-                        <button class="quick-btn" data-question="map">マップの使い方</button>
+                        <button class="quick-btn" data-question="selection">カメラの選び方</button>
                         <button class="quick-btn" data-question="multiview">マルチビュー</button>
-                        <button class="quick-btn" data-question="search">検索機能</button>
-                        <button class="quick-btn" data-question="cad">CAD表示</button>
+                        <button class="quick-btn" data-question="layout">並び方・表示</button>
+                        <button class="quick-btn" data-question="status">表示の意味</button>
+                        <button class="quick-btn" data-question="trouble">トラブル対処</button>
+                        <button class="quick-btn" data-question="login">ログイン方法</button>
                     </div>
                 </div>
             </div>
