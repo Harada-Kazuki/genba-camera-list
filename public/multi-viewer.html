@@ -330,13 +330,22 @@
             text-transform: uppercase;
             display: none;
             max-width: 80%;
+            cursor: pointer;
+            z-index: 4;
+        }
+
+        .error-detail {
+            display: inline-block;
+            margin-top: 8px;
+            font-size: 9px;
+            color: #f87171;
         }
 
         .error-message.show {
             display: block;
         }
 
-        /* リトライカウンター */
+        /* 再接続中の表示（最後の画像は残したまま） */
         .retry-counter {
             position: absolute;
             bottom: 10px;
@@ -412,318 +421,223 @@
 
     <div class="grid-container" id="gridContainer"></div>
 
+    <script src="camera-feed.js"></script>
     <script>
         const urlParams = new URLSearchParams(window.location.search);
-        const cameraIds = urlParams.get('ids')?.split(',') || [];
+        const cameraIds = urlParams.get('ids')?.split(',').filter(Boolean) || [];
         const cameraNames = urlParams.get('names')?.split(',') || [];
-        
+
         const gridContainer = document.getElementById('gridContainer');
         const fpsSelect = document.getElementById('fpsSelect');
         const titleElement = document.getElementById('title');
         const globalStatus = document.getElementById('globalStatus');
         const globalStatusText = document.getElementById('globalStatusText');
-        
-        let refreshRate = 1000; // デフォルト1FPS
-        let intervals = [];
-        let authToken = localStorage.getItem('authToken');
-        
-        // 改善されたエラー管理
-        const cameraStates = {};
-        const MAX_CONSECUTIVE_ERRORS = 3; // 連続エラー数を3に削減
-        const RETRY_DELAY = 2000; // リトライまでの待機時間（2秒）
-        const MAX_RETRIES = 10; // 最大リトライ回数を増加
-        const REQUEST_TIMEOUT = 8000; // タイムアウトを8秒に短縮
-        
-        // グリッドクラスを設定
-        const gridClass = cameraIds.length <= 1 ? 'grid-1' :
-                         cameraIds.length === 2 ? 'grid-2' :
-                         cameraIds.length <= 4 ? 'grid-4' :
-                         cameraIds.length <= 6 ? 'grid-6' :
-                         'grid-9';
-        gridContainer.className = `grid-container ${gridClass}`;
-        
-        titleElement.textContent = `${cameraIds.length} CAMERA VIEW`;
-        
-        // カメラビューを生成
-        cameraIds.forEach((id, index) => {
-            const name = cameraNames[index] || `Camera ${index + 1}`;
+
+        const authToken = localStorage.getItem('authToken');
+        let refreshRate = parseInt(fpsSelect.value, 10);
+
+        // カメラごとの { feed, view, status }
+        const cameras = new Map();
+
+        function goToLogin() {
+            localStorage.removeItem('authToken');
+            window.location.href = 'index.html';
+        }
+
+        function gridClassFor(count) {
+            return count <= 1 ? 'grid-1' :
+                   count === 2 ? 'grid-2' :
+                   count <= 4 ? 'grid-4' :
+                   count <= 6 ? 'grid-6' :
+                   'grid-9';
+        }
+
+        function updateGridLayout() {
+            gridContainer.className = `grid-container ${gridClassFor(cameras.size)}`;
+            titleElement.textContent = `${cameras.size} CAMERA VIEW`;
+        }
+
+        // タイルの表示サイズに合った解像度を要求して、現場回線の転送量を減らす
+        function pickImageSize(view) {
+            const width = view.clientWidth * (window.devicePixelRatio || 1);
+            if (width <= 700) return '640x360';
+            if (width <= 1400) return '1280x720';
+            return '';
+        }
+
+        function formatTime(timestamp) {
+            return new Date(timestamp).toLocaleTimeString('ja-JP', { hour12: false });
+        }
+
+        function createView(id, name) {
             const view = document.createElement('div');
             view.className = 'camera-view';
-            view.dataset.index = index;
             view.innerHTML = `
-                <div class="camera-label">${name}</div>
-                <div class="camera-status" id="status-${index}"></div>
+                <div class="camera-label"></div>
+                <div class="camera-status"></div>
                 <button class="remove-btn" title="カメラを削除">×</button>
-                <div class="loading" id="loading-${index}">
+                <div class="loading">
                     <div class="loading-text">CONNECTING...</div>
                     <div class="loading-bar"></div>
                 </div>
-                <div class="error-message" id="error-${index}">
-                    CONNECTION ERROR
+                <div class="error-message" title="クリックで今すぐ再接続">
+                    CONNECTION ERROR<br>
+                    <span class="error-detail"></span>
                 </div>
-                <div class="retry-counter" id="retry-${index}">
-                    RETRY: <span id="retry-count-${index}">0</span>/${MAX_RETRIES}
-                </div>
-                <img class="camera-image" id="image-${index}" alt="${name}">
+                <div class="retry-counter"></div>
+                <img class="camera-image">
             `;
+            view.querySelector('.camera-label').textContent = name;
+            view.querySelector('.camera-image').alt = name;
 
             view.addEventListener('dblclick', (e) => {
                 if (e.target.classList.contains('remove-btn')) return;
                 window.location.href = `viewer.html?cameraId=${encodeURIComponent(id)}&name=${encodeURIComponent(name)}`;
             });
 
-            const removeBtn = view.querySelector('.remove-btn');
-            removeBtn.addEventListener('click', (e) => {
+            view.querySelector('.remove-btn').addEventListener('click', (e) => {
                 e.stopPropagation();
-                removeCamera(index, id);
+                removeCamera(id);
             });
-            
-            gridContainer.appendChild(view);
-            
-            // カメラ状態の初期化
-            cameraStates[index] = {
-                consecutiveErrors: 0,
-                totalErrors: 0,
-                retryCount: 0,
-                lastSuccessTime: null,
-                isRetrying: false,
-                status: 'connecting' // connecting, live, warning, error
-            };
-        });
-        
-        // FPS変更
-        fpsSelect.addEventListener('change', (e) => {
-            refreshRate = parseInt(e.target.value);
-            stopAllStreams();
-            // 状態をリセット
-            Object.keys(cameraStates).forEach(key => {
-                cameraStates[key].consecutiveErrors = 0;
-                cameraStates[key].isRetrying = false;
+
+            view.querySelector('.error-message').addEventListener('click', (e) => {
+                e.stopPropagation();
+                const camera = cameras.get(id);
+                if (camera) camera.feed.retryNow();
             });
-            startAllStreams();
-        });
-        
-        // 改善された画像更新関数
-        async function updateImage(cameraId, index) {
-            if (!authToken) return;
-            
-            const state = cameraStates[index];
-            
-            // リトライ中はスキップ
-            if (state.isRetrying) return;
-            
-            // 最大リトライ回数に達している場合はスキップ
-            if (state.retryCount >= MAX_RETRIES) {
-                updateCameraStatus(index, 'error');
-                return;
-            }
-            
-            const loadingEl = document.getElementById(`loading-${index}`);
-            const errorEl = document.getElementById(`error-${index}`);
-            const imageEl = document.getElementById(`image-${index}`);
-            const statusEl = document.getElementById(`status-${index}`);
-            const retryEl = document.getElementById(`retry-${index}`);
-            const retryCountEl = document.getElementById(`retry-count-${index}`);
-            
-            try {
-                // タイムアウト付きfetch
-                const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
-                
-                const response = await fetch(`/api/camera/image?id=${encodeURIComponent(cameraId)}`, {
-                    headers: { 'Authorization': `Bearer ${authToken}` },
-                    signal: controller.signal
-                });
-                
-                clearTimeout(timeoutId);
-                
-                if (response.status === 401) {
-                    localStorage.removeItem('authToken');
-                    window.location.href = 'index.html';
-                    return;
-                }
-                
-                if (!response.ok) {
-                    throw new Error(`HTTP ${response.status}`);
-                }
-                
-                const blob = await response.blob();
-                const imageUrl = URL.createObjectURL(blob);
-                
-                imageEl.onload = () => {
-                    loadingEl.style.display = 'none';
-                    errorEl.classList.remove('show');
-                    retryEl.classList.remove('show');
-                    imageEl.classList.add('show');
-                    
-                    // 成功時の処理
-                    state.consecutiveErrors = 0;
-                    state.totalErrors = 0;
-                    state.retryCount = 0;
-                    state.lastSuccessTime = Date.now();
-                    state.isRetrying = false;
-                    updateCameraStatus(index, 'live');
-                    
-                    URL.revokeObjectURL(imageUrl);
-                };
-                
-                imageEl.onerror = () => {
-                    handleImageError(index, cameraId);
-                    URL.revokeObjectURL(imageUrl);
-                };
-                
-                imageEl.src = imageUrl;
-                
-            } catch (error) {
-                console.error(`Camera ${index} error:`, error.name, error.message);
-                handleImageError(index, cameraId);
-            }
+
+            return view;
         }
-        
-        // エラーハンドリング関数
-        function handleImageError(index, cameraId) {
-            const state = cameraStates[index];
-            state.consecutiveErrors++;
-            state.totalErrors++;
-            
-            const loadingEl = document.getElementById(`loading-${index}`);
-            const errorEl = document.getElementById(`error-${index}`);
-            const retryEl = document.getElementById(`retry-${index}`);
-            const retryCountEl = document.getElementById(`retry-count-${index}`);
-            
-            // 連続エラーが閾値を超えた場合
-            if (state.consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
-                state.retryCount++;
-                retryCountEl.textContent = state.retryCount;
-                
-                if (state.retryCount >= MAX_RETRIES) {
-                    // 最大リトライ回数に達した
-                    loadingEl.style.display = 'none';
-                    errorEl.classList.add('show');
-                    retryEl.classList.remove('show');
-                    updateCameraStatus(index, 'error');
-                } else {
-                    // リトライを試行
-                    updateCameraStatus(index, 'warning');
-                    retryEl.classList.add('show');
-                    state.isRetrying = true;
-                    
-                    setTimeout(() => {
-                        state.consecutiveErrors = 0;
-                        state.isRetrying = false;
-                        retryEl.classList.remove('show');
-                    }, RETRY_DELAY);
-                }
-            } else {
-                // まだ閾値に達していない
-                updateCameraStatus(index, 'warning');
-            }
-        }
-        
-        // カメラステータス更新
-        function updateCameraStatus(index, status) {
-            const statusEl = document.getElementById(`status-${index}`);
-            const state = cameraStates[index];
-            state.status = status;
-            
+
+        function renderCameraStatus(view, info) {
+            const loadingEl = view.querySelector('.loading');
+            const errorEl = view.querySelector('.error-message');
+            const errorDetailEl = view.querySelector('.error-detail');
+            const retryEl = view.querySelector('.retry-counter');
+            const imageEl = view.querySelector('.camera-image');
+            const statusEl = view.querySelector('.camera-status');
+
             statusEl.className = 'camera-status';
-            if (status === 'warning') {
-                statusEl.classList.add('warning');
-            } else if (status === 'error') {
-                statusEl.classList.add('error');
+            if (info.state === 'warning') statusEl.classList.add('warning');
+            if (info.state === 'error') statusEl.classList.add('error');
+
+            if (info.hasFrame) {
+                loadingEl.style.display = 'none';
+                imageEl.classList.add('show');
             }
-            
-            updateGlobalStatus();
+
+            if (info.state === 'live' || info.state === 'connecting') {
+                errorEl.classList.remove('show');
+                retryEl.classList.remove('show');
+            } else if (info.hasFrame) {
+                // 最後に取れた画像を残したまま再接続する
+                errorEl.classList.remove('show');
+                retryEl.textContent = info.state === 'error'
+                    ? `RECONNECTING #${info.failures} · LAST ${formatTime(info.lastFrameAt)}`
+                    : `UNSTABLE · RETRY ${info.failures}`;
+                retryEl.classList.add('show');
+            } else if (info.state === 'error') {
+                loadingEl.style.display = 'none';
+                retryEl.classList.remove('show');
+                errorDetailEl.textContent = `RECONNECTING #${info.failures} (CLICK TO RETRY NOW)`;
+                errorEl.classList.add('show');
+            }
         }
-        
-        // グローバルステータス更新
+
         function updateGlobalStatus() {
-            const statuses = Object.values(cameraStates).map(s => s.status);
-            const hasError = statuses.includes('error');
-            const hasWarning = statuses.includes('warning');
-            const allLive = statuses.every(s => s === 'live');
-            
+            const states = Array.from(cameras.values()).map(c => c.status);
+
             globalStatus.className = 'status-dot';
-            
-            if (hasError) {
+            if (states.includes('error')) {
                 globalStatus.classList.add('error');
                 globalStatusText.textContent = 'CONNECTION ISSUES';
-            } else if (hasWarning) {
+            } else if (states.includes('warning')) {
                 globalStatus.classList.add('warning');
                 globalStatusText.textContent = 'UNSTABLE';
-            } else if (allLive) {
+            } else if (states.length > 0 && states.every(s => s === 'live')) {
                 globalStatusText.textContent = 'ALL LIVE';
             } else {
                 globalStatusText.textContent = 'CONNECTING';
             }
         }
-        
-        function startStreaming(cameraId, index) {
-            // 初回即座に実行
-            updateImage(cameraId, index);
-            
-            // インターバル設定（カメラごとに少しずつずらす）
-            const staggerDelay = index * (refreshRate / cameraIds.length);
-            setTimeout(() => {
-                const interval = setInterval(() => updateImage(cameraId, index), refreshRate);
-                intervals.push(interval);
-            }, staggerDelay);
-        }
-        
-        function startAllStreams() {
-            cameraIds.forEach((id, index) => startStreaming(id, index));
-        }
-        
-        function stopAllStreams() {
-            intervals.forEach(interval => clearInterval(interval));
-            intervals = [];
-        }
 
-        function removeCamera(index, cameraId) {
-            if (intervals[index]) {
-                clearInterval(intervals[index]);
-                intervals[index] = null;
-            }
-            
-            const idIndex = cameraIds.indexOf(cameraId);
-            if (idIndex > -1) {
-                cameraIds.splice(idIndex, 1);
-                cameraNames.splice(idIndex, 1);
-            }
-            
-            const view = document.querySelector(`[data-index="${index}"]`);
-            if (view) {
-                view.remove();
-            }
-            
-            delete cameraStates[index];
-            
-            if (cameraIds.length === 0) {
+        function removeCamera(id) {
+            const camera = cameras.get(id);
+            if (!camera) return;
+
+            camera.feed.stop();
+            camera.view.remove();
+            cameras.delete(id);
+
+            if (cameras.size === 0) {
                 window.location.href = 'index.html';
                 return;
             }
-            
+
             updateGridLayout();
-            titleElement.textContent = `${cameraIds.length} CAMERA VIEW`;
+            updateImageSizes();
+            updateGlobalStatus();
         }
-        
-        function updateGridLayout() {
-            const count = cameraIds.length;
-            const gridClass = count <= 1 ? 'grid-1' :
-                            count === 2 ? 'grid-2' :
-                            count <= 4 ? 'grid-4' :
-                            count <= 6 ? 'grid-6' :
-                            'grid-9';
-            gridContainer.className = `grid-container ${gridClass}`;
+
+        function updateImageSizes() {
+            cameras.forEach(camera => camera.feed.setSize(pickImageSize(camera.view)));
         }
-        
-        if (cameraIds.length > 0 && authToken) {
-            startAllStreams();
-        } else {
+
+        if (cameraIds.length === 0 || !authToken) {
             window.location.href = 'index.html';
+        } else {
+            const uniqueIds = [...new Set(cameraIds)];
+
+            uniqueIds.forEach(id => {
+                const index = cameraIds.indexOf(id);
+                const name = cameraNames[index] || `Camera ${index + 1}`;
+                const view = createView(id, name);
+                gridContainer.appendChild(view);
+
+                const camera = { view, status: 'connecting', feed: null };
+                camera.feed = new CameraFeed({
+                    cameraId: id,
+                    token: authToken,
+                    interval: refreshRate,
+                    imageEl: view.querySelector('.camera-image'),
+                    onAuthError: goToLogin,
+                    onStatus: (info) => {
+                        camera.status = info.state;
+                        renderCameraStatus(view, info);
+                        updateGlobalStatus();
+                    }
+                });
+                cameras.set(id, camera);
+            });
+
+            updateGridLayout();
+            updateImageSizes();
+
+            // 開始タイミングをずらして同時アクセスを避ける
+            Array.from(cameras.values()).forEach((camera, i) => {
+                setTimeout(() => camera.feed.start(), i * (refreshRate / cameras.size));
+            });
         }
-        
-        window.addEventListener('beforeunload', stopAllStreams);
+
+        fpsSelect.addEventListener('change', (e) => {
+            refreshRate = parseInt(e.target.value, 10);
+            cameras.forEach(camera => camera.feed.setInterval(refreshRate));
+        });
+
+        let resizeTimer;
+        window.addEventListener('resize', () => {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(updateImageSizes, 300);
+        });
+
+        window.addEventListener('pagehide', () => {
+            cameras.forEach(camera => camera.feed.stop());
+        });
+
+        // 戻るボタンでキャッシュから復帰した場合は取り直す
+        window.addEventListener('pageshow', (e) => {
+            if (e.persisted) window.location.reload();
+        });
     </script>
 </body>
 </html>

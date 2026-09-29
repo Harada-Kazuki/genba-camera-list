@@ -1,5 +1,21 @@
 // 改善版 Worker - 監視カメラマルチビュー最適化
 
+// HMAC鍵の生成はリクエストごとに行うと無駄なのでキャッシュする
+const hmacKeys = new Map();
+
+function getHmacKey(secret) {
+  if (!hmacKeys.has(secret)) {
+    hmacKeys.set(secret, crypto.subtle.importKey(
+      'raw',
+      new TextEncoder().encode(secret),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['sign', 'verify']
+    ));
+  }
+  return hmacKeys.get(secret);
+}
+
 // HMAC署名でトークンを保護
 async function generateToken(id, secret) {
   const data = {
@@ -9,17 +25,8 @@ async function generateToken(id, secret) {
   };
   
   const payload = JSON.stringify(data);
-  const encoder = new TextEncoder();
-  const keyData = encoder.encode(secret);
-  const messageData = encoder.encode(payload);
-  
-  const key = await crypto.subtle.importKey(
-    'raw',
-    keyData,
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign']
-  );
+  const messageData = new TextEncoder().encode(payload);
+  const key = await getHmacKey(secret);
   
   const signature = await crypto.subtle.sign('HMAC', key, messageData);
   const signatureHex = Array.from(new Uint8Array(signature))
@@ -40,17 +47,8 @@ async function verifyToken(token, secret) {
     if (!data.exp || data.exp < Date.now()) return null;
     if (data.iat && data.iat > Date.now() + 60000) return null;
     
-    const encoder = new TextEncoder();
-    const keyData = encoder.encode(secret);
-    const messageData = encoder.encode(payload);
-    
-    const key = await crypto.subtle.importKey(
-      'raw',
-      keyData,
-      { name: 'HMAC', hash: 'SHA-256' },
-      false,
-      ['verify']
-    );
+    const messageData = new TextEncoder().encode(payload);
+    const key = await getHmacKey(secret);
     
     const signatureBytes = new Uint8Array(
       signatureHex.match(/.{2}/g).map(byte => parseInt(byte, 16))
@@ -95,6 +93,31 @@ function checkRateLimit(ip, maxRequests = 100, windowMs = 60000) {
   
   limit.count++;
   return true;
+}
+
+// マルチビュー用の縮小画像（Canon WebView の v=jpg:WxH）
+const ALLOWED_IMAGE_SIZES = new Set(['320x180', '640x360', '1280x720', '320x240', '640x480']);
+// サイズ指定を受け付けなかったカメラ（以降は指定なしで取得）
+const sizeUnsupportedHosts = new Set();
+
+const CAMERA_TIMEOUT = 7000;
+
+async function fetchCameraImage(cameraHost, credentials, size) {
+  // size はホワイトリスト済み。カメラ側が %3A を解釈しない可能性があるのでエンコードしない
+  let imageUrl = `http://${cameraHost}/-wvhttp-01-/image.cgi?seq=${Math.random()}`;
+  if (size) imageUrl += `&v=jpg:${size}`;
+
+  return fetch(imageUrl, {
+    headers: {
+      'Authorization': `Basic ${credentials}`,
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+    },
+    signal: AbortSignal.timeout(CAMERA_TIMEOUT)
+  });
+}
+
+function isImageResponse(response) {
+  return response.ok && (response.headers.get('Content-Type') || 'image/jpeg').startsWith('image/');
 }
 
 function cleanupRateLimits() {
@@ -353,21 +376,6 @@ export default {
 
     // カメラ画像取得API（最適化版）
     if (url.pathname === '/api/camera/image' && request.method === 'GET') {
-      // レート制限を緩和: 1FPS × 9カメラ × 60秒 = 540 + 余裕で1000に設定
-      if (!checkRateLimit(`image:${clientIP}`, 1000, 60000)) {
-        return new Response(JSON.stringify({ 
-          success: false,
-          error: 'Too many requests'
-        }), {
-          status: 429,
-          headers: { 
-            'Content-Type': 'application/json',
-            'Retry-After': '60',
-            ...securityHeaders
-          }
-        });
-      }
-      
       try {
         const authHeader = request.headers.get('Authorization');
         if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -413,6 +421,22 @@ export default {
           });
         }
         
+        // IP全体で制限すると、カメラ台数が多いマルチビューや同じ回線の複数端末で
+        // 全カメラが一斉に429になるため、カメラごとに制限する（最大20枚/秒）
+        if (!checkRateLimit(`image:${clientIP}:${cameraId}`, 1200, 60000)) {
+          return new Response(JSON.stringify({ 
+            success: false,
+            error: 'Too many requests'
+          }), {
+            status: 429,
+            headers: { 
+              'Content-Type': 'application/json',
+              'Retry-After': '5',
+              ...securityHeaders
+            }
+          });
+        }
+        
         let cameraUser = null;
         let cameraPassword = null;
         let cameraHost = null;
@@ -441,26 +465,31 @@ export default {
         }
         
         const credentials = btoa(`${cameraUser}:${cameraPassword}`);
-        const seq = Math.random();
-        const imageUrl = `http://${cameraHost}/-wvhttp-01-/image.cgi?seq=${seq}`;
+        const requestedSize = url.searchParams.get('size') || '';
+        const size = ALLOWED_IMAGE_SIZES.has(requestedSize) && !sizeUnsupportedHosts.has(cameraHost)
+          ? requestedSize
+          : '';
         
         let imageResponse;
         try {
-          // タイムアウトを8秒に短縮
-          imageResponse = await fetch(imageUrl, {
-            headers: {
-              'Authorization': `Basic ${credentials}`,
-              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-            },
-            signal: AbortSignal.timeout(8000)
-          });
+          imageResponse = await fetchCameraImage(cameraHost, credentials, size);
+          
+          // サイズ指定を受け付けないカメラは指定なしで取り直す（認証エラーやカメラ側の障害は除く）
+          const status = imageResponse.status;
+          if (size && !isImageResponse(imageResponse) && status < 500 && status !== 401 && status !== 403) {
+            console.warn(`Camera ${cameraId} rejected size ${size} (${status}), falling back`);
+            sizeUnsupportedHosts.add(cameraHost);
+            if (imageResponse.body) await imageResponse.body.cancel();
+            imageResponse = await fetchCameraImage(cameraHost, credentials, '');
+          }
         } catch (fetchError) {
-          console.error('Camera fetch error:', fetchError);
+          const isTimeout = fetchError.name === 'TimeoutError';
+          console.error('Camera fetch error:', cameraId, fetchError.name, fetchError.message);
           return new Response(JSON.stringify({
             error: 'Failed to connect to camera',
-            message: 'Connection timeout or network error'
+            message: isTimeout ? 'Connection timeout' : 'Network error'
           }), { 
-            status: 502,
+            status: isTimeout ? 504 : 502,
             headers: { 
               'Content-Type': 'application/json',
               ...securityHeaders
@@ -468,8 +497,8 @@ export default {
           });
         }
         
-        if (!imageResponse.ok) {
-          console.error('Camera error:', imageResponse.status);
+        if (!isImageResponse(imageResponse)) {
+          console.error('Camera error:', cameraId, imageResponse.status, imageResponse.headers.get('Content-Type'));
           return new Response(JSON.stringify({
             error: 'Camera returned error',
             status: imageResponse.status
