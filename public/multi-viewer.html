@@ -670,6 +670,12 @@
             border-radius: var(--radius);
         }
 
+        /* 狭い画面や小さいタイルでも文が細かく折り返さないよう、エラー表示は枠の幅いっぱいまで広げる */
+        .error-message {
+            width: max-content;
+            max-width: calc(100% - 16px);
+        }
+
         @media (prefers-reduced-motion: reduce) {
             * {
                 animation-duration: 0.01ms !important;
@@ -682,21 +688,21 @@
 <body>
     <div class="header">
         <div class="header-left">
-            <a href="index.html" class="back-btn">← BACK</a>
-            <div class="title" id="title">MULTI VIEW</div>
+            <a href="index.html" class="back-btn">← 戻る</a>
+            <div class="title" id="title">マルチビュー</div>
             <div class="drag-hint">ドラッグで入れ替え / ダブルクリックで拡大 / F キーで全画面</div>
         </div>
         <div class="fps-control">
             <div class="connection-status">
                 <span class="status-dot" id="globalStatus"></span>
-                <span id="globalStatusText">CONNECTING</span>
+                <span id="globalStatusText">接続中</span>
             </div>
-            <span class="fps-label">LAYOUT:</span>
+            <span class="fps-label">並べ方:</span>
             <select class="fps-select" id="layoutSelect">
                 <option value="square" selected>標準 (3×3 など)</option>
                 <option value="fit">画面に合わせて最大化</option>
             </select>
-            <span class="fps-label">VIEW:</span>
+            <span class="fps-label">表示:</span>
             <select class="fps-select" id="fitSelect">
                 <option value="cover" selected>パネル全体 (端カット)</option>
                 <option value="contain">映像全体 (余白あり)</option>
@@ -828,7 +834,7 @@
                 gridContainer.style.gridTemplateColumns = `repeat(${best.cols}, ${Math.floor(best.width)}px)`;
                 gridContainer.style.gridTemplateRows = `repeat(${best.rows}, ${Math.floor(best.height)}px)`;
             }
-            titleElement.textContent = `${cameras.size} CAMERA VIEW`;
+            titleElement.textContent = `マルチビュー（${cameras.size}台）`;
         }
 
         function updateVideoAspect() {
@@ -870,11 +876,11 @@
                 <div class="camera-status"></div>
                 <button class="remove-btn" title="カメラを削除">×</button>
                 <div class="loading">
-                    <div class="loading-text">CONNECTING...</div>
+                    <div class="loading-text">接続中…</div>
                     <div class="loading-bar"></div>
                 </div>
                 <div class="error-message" title="クリックで今すぐ再接続">
-                    CONNECTION ERROR<br>
+                    接続エラー<br>
                     <span class="error-detail"></span>
                 </div>
                 <div class="retry-counter"></div>
@@ -979,8 +985,8 @@
             if (info.state === 'live') {
                 const badge = view.querySelector('.mode-badge');
                 badge.textContent = info.mode === 'stream'
-                    ? `STREAM ${info.fps}FPS`
-                    : `SNAPSHOT ${Math.round(info.snapshotInterval / 1000)}s`;
+                    ? `動画 ${info.fps}FPS`
+                    : `静止画 ${Math.round(info.snapshotInterval / 1000)}秒`;
                 badge.classList.toggle('reduced', !!info.fpsReduced);
                 badge.title = info.fpsReduced ? '回線が追いつかないため、このカメラだけフレームレートを下げています（安定したら自動で戻します）'
                     : info.mode === 'stream' ? ''
@@ -1001,12 +1007,12 @@
                 // 1日のアクセス上限に達している（映像が残っていれば表示したまま、復旧を待つ）
                 if (info.hasFrame) {
                     errorEl.classList.remove('show');
-                    retryEl.textContent = `PAUSED · LAST ${formatTime(info.lastFrameAt)}`;
+                    retryEl.textContent = `停止中 · 最終 ${formatTime(info.lastFrameAt)}`;
                     retryEl.classList.add('show');
                 } else {
                     loadingEl.style.display = 'none';
                     retryEl.classList.remove('show');
-                    errorDetailEl.textContent = 'DAILY ACCESS LIMIT (CLICK TO RETRY NOW)';
+                    errorDetailEl.textContent = '本日のアクセス上限（押すと確かめ直す）';
                     errorEl.classList.add('show');
                 }
             } else if (info.state === 'live' || info.state === 'connecting') {
@@ -1016,13 +1022,13 @@
                 // 最後に取れた画像を残したまま再接続する
                 errorEl.classList.remove('show');
                 retryEl.textContent = info.state === 'error'
-                    ? `RECONNECTING #${info.failures} · LAST ${formatTime(info.lastFrameAt)}`
-                    : `UNSTABLE · RETRY ${info.failures}`;
+                    ? `再接続中 ${info.failures}回目 · 最終 ${formatTime(info.lastFrameAt)}`
+                    : `不安定 · 再試行 ${info.failures}回目`;
                 retryEl.classList.add('show');
             } else if (info.state === 'error') {
                 loadingEl.style.display = 'none';
                 retryEl.classList.remove('show');
-                errorDetailEl.textContent = `RECONNECTING #${info.failures} (CLICK TO RETRY NOW)`;
+                errorDetailEl.textContent = `再接続中 ${info.failures}回目（押すと今すぐ再接続）`;
                 errorEl.classList.add('show');
             }
         }
@@ -1036,14 +1042,14 @@
                 globalStatusText.textContent = DailyLimit.shortMessage();
             } else if (states.includes('error')) {
                 globalStatus.classList.add('error');
-                globalStatusText.textContent = 'CONNECTION ISSUES';
+                globalStatusText.textContent = '接続できないカメラあり';
             } else if (states.includes('warning')) {
                 globalStatus.classList.add('warning');
-                globalStatusText.textContent = 'UNSTABLE';
+                globalStatusText.textContent = '不安定';
             } else if (states.length > 0 && states.every(s => s === 'live')) {
-                globalStatusText.textContent = 'ALL LIVE';
+                globalStatusText.textContent = 'すべて受信中';
             } else {
-                globalStatusText.textContent = 'CONNECTING';
+                globalStatusText.textContent = '接続中';
             }
         }
 
@@ -1078,7 +1084,7 @@
 
             uniqueIds.forEach(id => {
                 const index = cameraIds.indexOf(id);
-                const name = cameraNames[index] || `Camera ${index + 1}`;
+                const name = cameraNames[index] || `カメラ ${index + 1}`;
                 const view = createView(id, name);
                 gridContainer.appendChild(view);
 

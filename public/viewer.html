@@ -565,6 +565,12 @@
             border-radius: var(--radius);
         }
 
+        /* 狭い画面や小さいタイルでも文が細かく折り返さないよう、エラー表示は枠の幅いっぱいまで広げる */
+        .error-message {
+            width: max-content;
+            max-width: calc(100% - 16px);
+        }
+
         @media (prefers-reduced-motion: reduce) {
             * {
                 animation-duration: 0.01ms !important;
@@ -577,13 +583,13 @@
 <body>
     <div class="header" id="header">
         <div class="header-left">
-            <a href="index.html" class="back-btn">← BACK</a>
-            <div class="camera-name" id="cameraName">LOADING...</div>
+            <a href="index.html" class="back-btn">← 戻る</a>
+            <div class="camera-name" id="cameraName">読み込み中…</div>
         </div>
         <div class="status-controls">
             <div class="status-indicator">
                 <span class="status-dot" id="statusDot"></span>
-                <span id="statusText">CONNECTING</span>
+                <span id="statusText">接続中</span>
             </div>
             <div class="fps-control">
                 <span class="fps-label">FPS:</span>
@@ -602,16 +608,16 @@
     <div class="video-container" id="videoContainer">
         <div class="loading" id="loading">
             <div class="loading-spinner"></div>
-            <div class="loading-text">CONNECTING TO CAMERA...</div>
+            <div class="loading-text">カメラに接続しています…</div>
             <div class="loading-bar"></div>
         </div>
         <div class="error-message" id="errorMessage">
-            <div class="error-title">CONNECTION ERROR</div>
-            UNABLE TO LOAD CAMERA FEED
+            <div class="error-title">接続エラー</div>
+            映像を取得できません
             <div class="error-detail" id="errorDetail"></div>
-            <button class="retry-btn" id="retryBtn">RETRY CONNECTION</button>
+            <button class="retry-btn" id="retryBtn">今すぐ再接続</button>
         </div>
-        <img id="cameraImage" style="display: none;" alt="Camera Feed">
+        <img id="cameraImage" style="display: none;" alt="カメラ映像">
         
         <div class="controls-overlay">
             <button class="control-btn" id="fullscreenBtn" title="全画面表示" aria-label="全画面表示">⛶</button>
@@ -684,7 +690,7 @@
             if (!feed) return;
             errorElement.classList.remove('show');
             loadingElement.style.display = 'block';
-            statusText.textContent = 'CONNECTING';
+            statusText.textContent = '接続中';
             feed.retryNow();
         });
 
@@ -810,7 +816,7 @@ function applyZoom() {
             if (info.dailyLimit) {
                 // 1日のアクセス上限に達している（映像が残っていれば表示したまま、復旧を待つ）
                 statusDot.classList.add('error');
-                statusText.textContent = info.hasFrame ? `PAUSED · ${DailyLimit.shortMessage()}` : 'ERROR';
+                statusText.textContent = info.hasFrame ? `停止中 · ${DailyLimit.shortMessage()}` : 'エラー';
                 if (!info.hasFrame) {
                     errorDetail.textContent = DailyLimit.message();
                     showError();
@@ -818,19 +824,19 @@ function applyZoom() {
             } else if (info.state === 'live') {
                 errorElement.classList.remove('show');
                 statusText.textContent = info.mode === 'stream'
-                    ? `LIVE · STREAM ${info.fps}FPS${info.fpsReduced ? '（回線に合わせて自動調整中）' : ''}`
-                    : `LIVE · SNAPSHOT（${Math.round(info.snapshotInterval / 1000)}秒ごと${info.slowed ? '・操作すると短くなります' : ''}）`;
+                    ? `受信中 · 動画 ${info.fps}FPS${info.fpsReduced ? '（回線に合わせて自動調整中）' : ''}`
+                    : `受信中 · 静止画（${Math.round(info.snapshotInterval / 1000)}秒ごと${info.slowed ? '・操作すると短くなります' : ''}）`;
             } else if (info.state === 'connecting') {
-                statusText.textContent = 'CONNECTING';
+                statusText.textContent = '接続中';
             } else if (info.state === 'warning') {
-                statusText.textContent = 'UNSTABLE';
+                statusText.textContent = '不安定';
             } else if (info.hasFrame) {
                 // 最後に取れた画像を残したまま再接続する
                 const last = new Date(info.lastFrameAt).toLocaleTimeString('ja-JP', { hour12: false });
-                statusText.textContent = `RECONNECTING #${info.failures} (LAST ${last})`;
+                statusText.textContent = `再接続中 ${info.failures}回目（最終 ${last}）`;
             } else {
-                statusText.textContent = 'ERROR';
-                errorDetail.textContent = `AUTO RECONNECTING #${info.failures}`;
+                statusText.textContent = 'エラー';
+                errorDetail.textContent = `自動で再接続しています（${info.failures}回目）`;
                 showError();
             }
         }
@@ -839,7 +845,7 @@ function applyZoom() {
             loadingElement.style.display = 'none';
             errorElement.classList.add('show');
             statusDot.classList.add('error');
-            statusText.textContent = 'ERROR';
+            statusText.textContent = 'エラー';
         }
 
         if (cameraId && authToken) {
