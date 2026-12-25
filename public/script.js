@@ -14,6 +14,8 @@ let mapNeedsFit = false;
 let focusCadCamera = null;
 
 const MAX_SELECTION = 30;
+// カメラの画像アイコンが設定されていないときに使うアイコン
+const CAMERA_ICON = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h7A2.5 2.5 0 0 1 16 6.5v2.3l3.7-2.2a.85.85 0 0 1 1.3.73v9.34a.85.85 0 0 1-1.3.73L16 15.2v2.3a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 4 17.5z"/></svg>';
 const MAP_VIEW_KEY = 'mapView';
 const MAP_MODE_KEY = 'mapMode';
 
@@ -190,28 +192,49 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
             body: JSON.stringify({ id, password })
         });
         
+        if (DailyLimit.isLimitResponse(response)) {
+            showLoginError(DailyLimit.message());
+            return;
+        }
+        if (response.status === 429) {
+            showLoginError('ログインの試行が続いたため、一時的に受け付けを止めています。1分ほど待ってからお試しください。');
+            return;
+        }
+        
         const data = await response.json();
         
         if (data.success) {
             saveToken(data.token);
-            await loadSites();
-            showSitesView();
+            if (await loadSites() === 'ok') {
+                showSitesView();
+            } else {
+                showLoginError(SERVER_ERROR_MESSAGE);
+            }
         } else {
-            errorElement.classList.add('show');
+            showLoginError('ユーザーIDまたはパスワードが違います');
             document.getElementById('loginPassword').value = '';
         }
     } catch (error) {
-        errorElement.textContent = 'SYSTEM ERROR';
-        errorElement.classList.add('show');
+        console.error('Login error:', error);
+        showLoginError(SERVER_ERROR_MESSAGE);
     } finally {
         loadingElement.classList.remove('show');
         loginBtn.disabled = false;
     }
 });
 
+const SERVER_ERROR_MESSAGE = 'サーバーに接続できませんでした。しばらくしてからもう一度お試しください。';
+
+function showLoginError(message) {
+    const errorElement = document.getElementById('loginError');
+    errorElement.textContent = message;
+    errorElement.classList.add('show');
+}
+
+// カメラ一覧を読み込む。結果は 'ok' / 'unauthorized'（ログインし直し）/ 'daily-limit' / 'error'
 async function loadSites() {
     const token = getToken();
-    if (!token) return false;
+    if (!token) return 'unauthorized';
 
     try {
         const response = await fetch('/api/sites', {
@@ -220,8 +243,9 @@ async function loadSites() {
 
         if (response.status === 401) {
             clearToken();
-            return false;
+            return 'unauthorized';
         }
+        if (DailyLimit.isLimitResponse(response)) return 'daily-limit';
 
         const data = await response.json();
         if (data.success) {
@@ -239,19 +263,19 @@ async function loadSites() {
             setupSitesView();
             renderSidebar();
             updateMultiViewButton();
-            return true;
+            return 'ok';
         }
-        return false;
+        return 'error';
     } catch (error) {
         console.error('Load sites error:', error);
-        return false;
+        return 'error';
     }
 }
 
 function updateCameraCount() {
 const countElement = document.getElementById('cameraCount');
 if (countElement && allSites) {
-    countElement.textContent = `${allSites.length} CAMERAS`;
+    countElement.textContent = `${allSites.length}台`;
 }
 }
 
@@ -293,11 +317,11 @@ function renderSites(sites) {
             <div class="site-header">
                 <div class="site-name-wrapper">
                     <div class="site-name">${site.name}</div>
-                    ${site.isActive ? '<span class="active-badge">ACTIVE</span>' : ''}
+                    ${site.isActive ? '<span class="active-badge">稼働中</span>' : ''}
                 </div>
                 ${canAddToMultiView ? `
                 <button class="select-btn ${selected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', ${isSafie}, event)">
-                    ${selected ? '✓ SELECTED' : '+ SELECT'}
+                    ${selected ? '✓ 選択中' : '+ 選択'}
                 </button>
                 ` : ''}
             </div>
@@ -307,20 +331,20 @@ function renderSites(sites) {
                     <div class="info-item">
                         <span class="info-label">ID</span>
                         <span class="info-value">${site.id}</span>
-                        <button class="copy-btn" onclick="copyToClipboard('${site.id.replace(/'/g, "\\'")}')">COPY</button>
+                        <button class="copy-btn" onclick="copyToClipboard('${site.id.replace(/'/g, "\\'")}')">コピー</button>
                     </div>
                     ` : ''}
                     ${site.password ? `
                     <div class="info-item">
-                        <span class="info-label">PASS</span>
+                        <span class="info-label">パスワード</span>
                         <span class="info-value">${site.password}</span>
-                        <button class="copy-btn" onclick="copyToClipboard('${site.password.replace(/'/g, "\\'")}')">COPY</button>
+                        <button class="copy-btn" onclick="copyToClipboard('${site.password.replace(/'/g, "\\'")}')">コピー</button>
                     </div>
                     ` : ''}
                 </div>
                 ${viewerUrl ? `
                 <a href="#" class="open-link" onclick="openInNewWindow('${viewerUrl}'); return false;">
-                    OPEN CAMERA
+                    映像を開く
                 </a>
                 ` : ''}
             </div>
@@ -475,7 +499,7 @@ function createGroupMarker(groupName, sites, lat, lng) {
                 <span class="group-marker-count">${sites.length}</span>
             </div>
             <div class="group-marker-label">${groupName}</div>
-            ${hasActive ? `<div class="group-active-badge">${activeCount} ACTIVE</div>` : ''}
+            ${hasActive ? `<div class="group-active-badge">稼働中 ${activeCount}台</div>` : ''}
             <div class="group-selected-badge" style="${selectedCount > 0 ? '' : 'display: none;'}">✓ ${selectedCount}</div>
         </div>
     `;
@@ -508,7 +532,7 @@ function createGroupPopupContent(groupName, sites) {
         <div class="popup-content group-popup-content">
             <div class="popup-title">
                 ${groupName}
-                <span class="popup-group-count">${sites.length} cameras</span>
+                <span class="popup-group-count">${sites.length}台</span>
             </div>
             <div class="group-camera-list" id="groupCameraList-${groupName}">
                 ${sites.map(site => {
@@ -536,7 +560,7 @@ function createGroupPopupContent(groupName, sites) {
                         <div class="group-camera-item ${site.isActive ? 'active-item' : ''}">
                             <div class="group-camera-info">
                                 <div class="group-camera-name">${site.name}</div>
-                                ${site.isActive ? '<span class="popup-active-badge">ACTIVE</span>' : ''}
+                                ${site.isActive ? '<span class="popup-active-badge">稼働中</span>' : ''}
                             </div>
                             <div class="group-camera-actions">
                                 ${canAddToMultiView ? `
@@ -546,7 +570,7 @@ function createGroupPopupContent(groupName, sites) {
                                 ` : ''}
                                 ${viewerUrl ? `
                                 <a href="#" class="group-open-btn" onclick="openInNewWindow('${viewerUrl}'); return false;">
-                                    OPEN
+                                    開く
                                 </a>
                                 ` : ''}
                             </div>
@@ -565,7 +589,7 @@ function createGroupPopupContent(groupName, sites) {
 
 function groupSelectAllLabel(sites) {
     const selectable = sites.filter(canSelect);
-    return selectable.length > 0 && selectable.every(site => isSelected(site.id)) ? 'DESELECT ALL' : 'SELECT ALL';
+    return selectable.length > 0 && selectable.every(site => isSelected(site.id)) ? 'すべて解除' : 'すべて選択';
 }
 
 function updateGroupPopupContent(groupName, sites, marker) {
@@ -632,10 +656,10 @@ function createSingleMarker(site) {
     
     const markerHtml = `
         <div class="custom-camera-marker ${isActive ? 'active-marker' : ''} ${isSelected(site.id) ? 'is-selected' : ''}" data-camera-id="${site.id}">
-            <div class="camera-marker-default">📹</div>
+            <div class="camera-marker-default">${CAMERA_ICON}</div>
             <div class="marker-selected-badge">✓</div>
             <div class="camera-label-marker">${site.name}</div>
-            ${isActive ? '<div class="active-indicator">ACTIVE</div>' : ''}
+            ${isActive ? '<div class="active-indicator">稼働中</div>' : ''}
         </div>
     `;
 
@@ -654,16 +678,16 @@ function createSingleMarker(site) {
         <div class="popup-content">
             <div class="popup-title">
                 ${site.name}
-                ${site.isActive ? '<span class="popup-active-badge">ACTIVE</span>' : ''}
+                ${site.isActive ? '<span class="popup-active-badge">稼働中</span>' : ''}
             </div>
             ${canAddToMultiView ? `
-            <button class="popup-select-btn ${selected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', ${isSafie}, event); event.target.classList.toggle('active'); event.target.textContent = event.target.classList.contains('active') ? '✓ SELECTED' : '+ SELECT'; updateMarkerPopup('${site.id}');">
-                ${selected ? '✓ SELECTED' : '+ SELECT'}
+            <button class="popup-select-btn ${selected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', ${isSafie}, event); event.target.classList.toggle('active'); event.target.textContent = event.target.classList.contains('active') ? '✓ 選択中' : '+ 選択'; updateMarkerPopup('${site.id}');">
+                ${selected ? '✓ 選択中' : '+ 選択'}
             </button>
             ` : ''}
             ${viewerUrl ? `
             <a href="#" class="popup-btn" onclick="openInNewWindow('${viewerUrl}'); return false;">
-                OPEN CAMERA
+                映像を開く
             </a>
             ` : ''}
         </div>
@@ -757,12 +781,12 @@ function renderSidebar() {
             <div class="sidebar-group-header" onclick="toggleSidebarGroup(event, 'sidebar-group-${groupName}')">
                 <div class="sidebar-group-info">
                     <div class="sidebar-group-name">${groupName}</div>
-                    <div class="sidebar-group-count">${groupSites.length} cameras${selectedCount > 0 ? ` · <span class="sidebar-group-selected">${selectedCount} selected</span>` : ''}</div>
+                    <div class="sidebar-group-count">${groupSites.length}台${selectedCount > 0 ? ` · <span class="sidebar-group-selected">${selectedCount}台選択中</span>` : ''}</div>
                 </div>
-                ${hasActive ? `<span class="sidebar-group-badge">${activeCount} ACTIVE</span>` : ''}
+                ${hasActive ? `<span class="sidebar-group-badge">稼働中 ${activeCount}台</span>` : ''}
                 ${selectable.length > 1 ? `
                 <button class="sidebar-group-select-btn ${allSelected ? 'active' : ''}" title="${allSelected ? 'このグループの選択を解除' : 'このグループをすべて選択'}" onclick="event.stopPropagation(); selectSidebarGroup('${groupName.replace(/'/g, "\\'")}')">
-                    ${allSelected ? '✓ ALL' : '+ ALL'}
+                    ${allSelected ? '✓ すべて' : '+ すべて'}
                 </button>
                 ` : ''}
                 <span class="sidebar-expand-icon">${iconText}</span>
@@ -799,7 +823,7 @@ function createSidebarItem(site) {
     <div class="sidebar-item ${selected ? 'selected' : ''} ${isActive ? 'active-camera' : ''}" data-site-id="${site.id}">
         <div class="sidebar-item-header" onclick="focusCamera('${site.id}')" title="マップ上で表示">
             <div class="sidebar-item-name">${site.name}</div>
-            ${isActive ? '<span class="active-badge">ACTIVE</span>' : ''}
+            ${isActive ? '<span class="active-badge">稼働中</span>' : ''}
         </div>
         ${canAddToMultiView ? `
         <button class="sidebar-select-btn ${selected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', ${isSafie}, event)">
@@ -866,10 +890,10 @@ function updateMarkerPopupContent(cameraId, marker) {
     if (selectBtn) {
         if (selected) {
             selectBtn.classList.add('active');
-            selectBtn.textContent = '✓ SELECTED';
+            selectBtn.textContent = '✓ 選択中';
         } else {
             selectBtn.classList.remove('active');
-            selectBtn.textContent = '+ SELECT';
+            selectBtn.textContent = '+ 選択';
         }
     }
 }
@@ -899,13 +923,13 @@ function updateSidebarMultiviewButton() {
     
     if (selectedCameras.length > 0) {
         btn.style.display = 'block';
-        btn.innerHTML = `VIEW ${selectedCameras.length} CAMERA${selectedCameras.length > 1 ? 'S' : ''}`;
-        countEl.textContent = `${selectedCameras.length} / ${MAX_SELECTION} SELECTED`;
+        btn.textContent = `選択中の${selectedCameras.length}台を表示`;
+        countEl.textContent = `${selectedCameras.length} / ${MAX_SELECTION}台を選択中`;
         countEl.classList.add('has-selection');
         if (clearBtn) clearBtn.style.display = '';
     } else {
         btn.style.display = 'none';
-        countEl.textContent = '0 SELECTED';
+        countEl.textContent = '選択なし';
         countEl.classList.remove('has-selection');
         if (clearBtn) clearBtn.style.display = 'none';
     }
@@ -917,7 +941,7 @@ function copyToClipboard(text) {
     });
 }
 
-function showToast(message = 'COPIED TO CLIPBOARD') {
+function showToast(message = 'コピーしました') {
     const toast = document.getElementById('toast');
     toast.textContent = message;
     toast.classList.add('show');
@@ -998,12 +1022,12 @@ function updateMultiViewButton() {
         existingBtn.remove();
     }
     
-    // MAP VIEW / LIST VIEW のどちらからでもマルチビューを開けるようにする
+    // マップ / リスト のどちらからでもマルチビューを開けるようにする
     if (selectedCameras.length > 0) {
         const btn = document.createElement('button');
         btn.id = 'multiViewBtn';
         btn.className = 'multi-view-btn';
-        btn.textContent = `VIEW ${selectedCameras.length} CAMERA${selectedCameras.length > 1 ? 'S' : ''}`;
+        btn.textContent = `選択中の${selectedCameras.length}台を表示`;
         btn.onclick = openMultiView;
         
         const actions = document.querySelector('.header-actions');
@@ -1243,7 +1267,7 @@ function initCADView() {
     cadContainer.innerHTML = `
         <div class="cad-viewer">
             <div class="cad-canvas" id="cadCanvas">
-                <img src="${cadImagePath}" alt="CAD Floor Plan" class="cad-image" id="cadImage" draggable="false">
+                <img src="${cadImagePath}" alt="現場平面図" class="cad-image" id="cadImage" draggable="false">
                 <div class="cad-markers-container" id="cadMarkersContainer"></div>
             </div>
             <div class="cad-controls">
@@ -1255,11 +1279,11 @@ function initCADView() {
             <div class="cad-legend">
                 <div class="legend-item">
                     <span class="legend-dot active"></span>
-                    <span class="legend-text">ACTIVE CAMERA</span>
+                    <span class="legend-text">稼働中のカメラ</span>
                 </div>
                 <div class="legend-item">
                     <span class="legend-dot"></span>
-                    <span class="legend-text">CAMERA</span>
+                    <span class="legend-text">カメラ</span>
                 </div>
             </div>
             <div class="cad-info">
@@ -1343,11 +1367,11 @@ function initCADView() {
         const shortName = site.name.includes('_') ? site.name.split('_').slice(1).join('_') : site.name;
         marker.innerHTML = `
             <div class="cad-marker-icon">
-                <div class="cad-camera-icon-default">📹</div>
+                <div class="cad-camera-icon-default">${CAMERA_ICON}</div>
                 <div class="marker-selected-badge">✓</div>
             </div>
             <div class="cad-marker-label"></div>
-            ${site.isActive ? '<div class="cad-active-badge">ACTIVE</div>' : ''}
+            ${site.isActive ? '<div class="cad-active-badge">稼働中</div>' : ''}
         `;
         marker.querySelector('.cad-marker-label').textContent = shortName;
         
@@ -1374,17 +1398,17 @@ function initCADView() {
                 <button class="cad-popup-close">✕</button>
                 <div class="cad-popup-header">
                     <h3>${site.name}</h3>
-                    ${site.isActive ? '<span class="popup-active-badge">ACTIVE</span>' : ''}
+                    ${site.isActive ? '<span class="popup-active-badge">稼働中</span>' : ''}
                 </div>
                 <div class="cad-popup-actions">
                     ${canAddToMultiView ? `
-                    <button class="cad-popup-select ${selected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', ${site.isSafie}, event); this.classList.toggle('active'); this.textContent = this.classList.contains('active') ? '✓ SELECTED' : '+ SELECT';">
-                        ${selected ? '✓ SELECTED' : '+ SELECT'}
+                    <button class="cad-popup-select ${selected ? 'active' : ''}" onclick="toggleCameraSelection('${site.id}', '${site.name.replace(/'/g, "\\'")}', ${site.isSafie}, event); this.classList.toggle('active'); this.textContent = this.classList.contains('active') ? '✓ 選択中' : '+ 選択';">
+                        ${selected ? '✓ 選択中' : '+ 選択'}
                     </button>
                     ` : ''}
                     ${viewerUrl ? `
                     <a href="#" class="cad-popup-btn" onclick="openInNewWindow('${viewerUrl}'); return false;">
-                        OPEN CAMERA
+                        映像を開く
                     </a>
                     ` : ''}
                 </div>
@@ -1511,13 +1535,15 @@ function initCADView() {
 (async function init() {
     const token = getToken();
     if (token) {
-        const success = await loadSites();
-        if (success) {
+        const result = await loadSites();
+        if (result === 'ok') {
             showSitesView();
             document.querySelector('.tab[data-tab="map"]').click();
         } else {
-            clearToken();
+            // サーバー側の一時的な不調ではログイン状態を消さない（復旧後に開き直せばそのまま使える）
             showLoginView();
+            if (result === 'daily-limit') showLoginError(DailyLimit.message());
+            else if (result === 'error') showLoginError(SERVER_ERROR_MESSAGE);
         }
     }
 })();

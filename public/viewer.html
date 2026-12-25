@@ -3,9 +3,43 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>カメラ映像 - ACCESS TERMINAL</title>
+    <title>カメラ映像 - 現場カメラリスト</title>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&display=swap');
+        /* 映像画面の配色と書体。映像が主役なので、まわりは暗い無彩色にして色は状態表示だけに使う */
+        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+
+        :root {
+            color-scheme: dark;
+            --font: 'IBM Plex Sans', 'IBM Plex Sans JP', 'BIZ UDPGothic', 'Hiragino Sans', 'Yu Gothic UI', Meiryo, sans-serif;
+
+            --bg: #0d1013;
+            --surface: #171b20;
+            --surface-3: #262d35;
+            --scrim: rgba(13, 16, 19, 0.78);
+            --border: #2b333c;
+            --border-strong: #4a5663;
+            --text: #e8ebee;
+            --text-2: #a3adb8;
+            --text-3: #74808d;
+            --accent: #8ab8ec;
+
+            /* 状態: 緑=映っている / 黄=不安定・自動調整中 / 赤=つながらない */
+            --ok: #3ec97e;
+            --ok-soft: rgba(62, 201, 126, 0.16);
+            --warn: #f0b340;
+            --warn-soft: rgba(240, 179, 64, 0.16);
+            --danger: #f2716b;
+            --danger-soft: rgba(242, 113, 107, 0.12);
+            --danger-border: rgba(242, 113, 107, 0.45);
+            --danger-fill: #c2332e;
+            --danger-fill-hover: #a82b27;
+
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+            --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.45);
+            --shadow-lg: 0 14px 36px rgba(0, 0, 0, 0.55);
+            --radius-sm: 4px;
+            --radius: 6px;
+        }
 
         * {
             margin: 0;
@@ -14,40 +48,16 @@
         }
 
         body {
-            font-family: 'Orbitron', monospace;
-            background: #0a0a0a;
-            color: #e8e8e8;
+            font-family: var(--font);
+            background: var(--bg);
+            color: var(--text);
             min-height: 100vh;
             overflow: hidden;
         }
 
-        body::before {
-            content: '';
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: repeating-linear-gradient(
-                0deg,
-                rgba(0, 0, 0, 0.15),
-                rgba(0, 0, 0, 0.15) 1px,
-                transparent 1px,
-                transparent 2px
-            );
-            pointer-events: none;
-            z-index: 10;
-            animation: scanline 10s linear infinite;
-        }
-
-        @keyframes scanline {
-            0% { transform: translateY(0); }
-            100% { transform: translateY(10px); }
-        }
-
         .header {
-            background: rgba(20, 20, 20, 0.95);
-            border-bottom: 2px solid #404040;
+            background: var(--scrim);
+            border-bottom: 2px solid var(--border);
             padding: 15px 25px;
             display: flex;
             justify-content: space-between;
@@ -70,40 +80,27 @@
         .back-btn {
             padding: 10px 20px;
             background: transparent;
-            color: #d4d4d4;
-            border: 1px solid #404040;
-            font-size: 11px;
+            color: var(--text);
+            border: 1px solid var(--border);
+            font-size: 13px;
             font-weight: 500;
             cursor: pointer;
             transition: all 0.3s;
-            font-family: 'Orbitron', monospace;
-            letter-spacing: 2px;
+            font-family: var(--font);
             text-decoration: none;
             display: inline-block;
         }
 
         .back-btn:hover {
-            border-color: #d4d4d4;
-            box-shadow: 0 0 10px rgba(212, 212, 212, 0.3);
-            background: rgba(212, 212, 212, 0.05);
+            border-color: var(--border-strong);
+            box-shadow: none;
+            background: var(--surface-3);
         }
 
         .camera-name {
-            color: #d4d4d4;
+            color: var(--text);
             font-size: 16px;
-            font-weight: 700;
-            letter-spacing: 2px;
-            text-transform: uppercase;
-        }
-
-        .camera-name::before {
-            content: '[ ';
-            color: #808080;
-        }
-
-        .camera-name::after {
-            content: ' ]';
-            color: #808080;
+            font-weight: 600;
         }
 
         .status-controls {
@@ -116,33 +113,26 @@
             display: flex;
             align-items: center;
             gap: 10px;
-            font-size: 11px;
-            color: #808080;
-            letter-spacing: 1px;
+            font-size: 13px;
+            color: var(--text-2);
         }
 
         .status-dot {
             width: 8px;
             height: 8px;
             border-radius: 50%;
-            background: #22c55e;
-            box-shadow: 0 0 10px #22c55e;
-            animation: pulse 2s infinite;
+            background: var(--ok);
+            box-shadow: var(--shadow-sm);
         }
 
         .status-dot.warning {
-            background: #f59e0b;
-            box-shadow: 0 0 10px #f59e0b;
+            background: var(--warn);
+            box-shadow: var(--shadow-sm);
         }
 
         .status-dot.error {
-            background: #dc2626;
-            box-shadow: 0 0 10px #dc2626;
-        }
-
-        @keyframes pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.5; }
+            background: var(--danger-fill);
+            box-shadow: var(--shadow-sm);
         }
 
         .fps-control {
@@ -152,24 +142,23 @@
         }
 
         .fps-label {
-            font-size: 11px;
-            color: #808080;
-            letter-spacing: 1px;
+            font-size: 13px;
+            color: var(--text-2);
         }
 
         .fps-select {
-            background: rgba(0, 0, 0, 0.5);
-            border: 1px solid #404040;
-            color: #d4d4d4;
+            background: rgba(0,0,0,0.5);
+            border: 1px solid var(--border);
+            color: var(--text);
             padding: 5px 10px;
-            font-family: 'Orbitron', monospace;
-            font-size: 11px;
+            font-family: var(--font);
+            font-size: 13px;
             cursor: pointer;
         }
 
         .fps-select:focus {
             outline: none;
-            border-color: #d4d4d4;
+            border-color: var(--border-strong);
         }
 
         .video-container {
@@ -212,36 +201,41 @@
         .loading-spinner {
             width: 60px;
             height: 60px;
-            border: 3px solid #404040;
-            border-top-color: #d4d4d4;
+            border: 3px solid var(--border);
+            border-top-color: var(--border-strong);
             border-radius: 50%;
             animation: spin 1s linear infinite;
             margin: 0 auto 20px;
         }
 
         @keyframes spin {
-            to { transform: rotate(360deg); }
+            to {
+                transform: rotate(360deg);
+            }
         }
 
         .loading-text {
-            color: #d4d4d4;
-            font-size: 14px;
+            color: var(--text);
+            font-size: 15px;
             font-weight: 500;
-            letter-spacing: 3px;
-            text-transform: uppercase;
             margin-bottom: 20px;
             animation: blink 1s infinite;
         }
 
         @keyframes blink {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.3; }
+            0%, 100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.3;
+            }
         }
 
         .loading-bar {
             width: 200px;
             height: 3px;
-            background: #404040;
+            background: var(--surface-3);
             position: relative;
             overflow: hidden;
             margin: 0 auto;
@@ -254,13 +248,18 @@
             left: 0;
             width: 50%;
             height: 100%;
-            background: #d4d4d4;
+            background: var(--surface-3);
             animation: loading 1.5s infinite;
         }
 
         @keyframes loading {
-            0% { left: -50%; }
-            100% { left: 100%; }
+            0% {
+                left: -50%;
+            }
+
+            100% {
+                left: 100%;
+            }
         }
 
         .error-message {
@@ -268,15 +267,13 @@
             top: 50%;
             left: 50%;
             transform: translate(-50%, -50%);
-            background: rgba(220, 38, 38, 0.1);
-            border: 2px solid #dc2626;
-            color: #dc2626;
+            background: var(--danger-soft);
+            border: 2px solid var(--danger);
+            color: var(--danger);
             padding: 30px 40px;
-            font-size: 12px;
+            font-size: 13px;
             font-weight: 500;
             text-align: center;
-            letter-spacing: 2px;
-            text-transform: uppercase;
             display: none;
             max-width: 500px;
             z-index: 6;
@@ -288,34 +285,32 @@
 
         .error-detail {
             margin-top: 10px;
-            font-size: 10px;
-            color: #f87171;
+            font-size: 12px;
+            color: var(--danger);
         }
 
         .error-title {
             font-size: 16px;
-            font-weight: 700;
+            font-weight: 600;
             margin-bottom: 15px;
         }
 
         .retry-btn {
             margin-top: 20px;
             padding: 12px 30px;
-            background: #dc2626;
+            background: var(--danger-fill);
             color: #fff;
             border: none;
-            font-size: 12px;
-            font-weight: 700;
+            font-size: 13px;
+            font-weight: 600;
             cursor: pointer;
-            font-family: 'Orbitron', monospace;
-            letter-spacing: 2px;
-            text-transform: uppercase;
+            font-family: var(--font);
             transition: all 0.3s;
         }
 
         .retry-btn:hover {
-            background: #b91c1c;
-            box-shadow: 0 0 20px rgba(220, 38, 38, 0.5);
+            background: var(--danger-fill-hover);
+            box-shadow: none;
         }
 
         .controls-overlay {
@@ -336,9 +331,9 @@
         .control-btn {
             width: 45px;
             height: 45px;
-            background: rgba(20, 20, 20, 0.95);
-            border: 1px solid #404040;
-            color: #d4d4d4;
+            background: var(--scrim);
+            border: 1px solid var(--border);
+            color: var(--text);
             font-size: 18px;
             cursor: pointer;
             transition: all 0.3s;
@@ -348,9 +343,9 @@
         }
 
         .control-btn:hover {
-            border-color: #d4d4d4;
-            background: rgba(20, 20, 20, 1);
-            box-shadow: 0 0 10px rgba(212, 212, 212, 0.3);
+            border-color: var(--border-strong);
+            background: var(--surface);
+            box-shadow: none;
         }
 
         .zoom-controls {
@@ -370,9 +365,9 @@
         .zoom-btn {
             width: 40px;
             height: 40px;
-            background: rgba(20, 20, 20, 0.95);
-            border: 1px solid #404040;
-            color: #d4d4d4;
+            background: var(--scrim);
+            border: 1px solid var(--border);
+            color: var(--text);
             font-size: 20px;
             cursor: pointer;
             transition: all 0.3s;
@@ -382,9 +377,9 @@
         }
 
         .zoom-btn:hover {
-            border-color: #d4d4d4;
-            background: rgba(20, 20, 20, 1);
-            box-shadow: 0 0 10px rgba(212, 212, 212, 0.3);
+            border-color: var(--border-strong);
+            background: var(--surface);
+            box-shadow: none;
         }
 
         @media (max-width: 768px) {
@@ -405,16 +400,16 @@
             }
 
             .camera-name {
-                font-size: 12px;
+                font-size: 13px;
             }
 
             .back-btn {
                 padding: 8px 15px;
-                font-size: 10px;
+                font-size: 12px;
             }
 
             .status-indicator {
-                font-size: 10px;
+                font-size: 12px;
             }
 
             .controls-overlay {
@@ -427,18 +422,174 @@
                 font-size: 16px;
             }
         }
-    </style>
+
+        /* ---- 仕上げ: 色・線・角の丸みだけを決める（配置と大きさは上の定義のまま） ---- */
+
+        body {
+            -webkit-font-smoothing: antialiased;
+        }
+
+        :focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
+
+        .header {
+            background: var(--surface);
+            border-bottom-color: var(--border);
+        }
+
+        .back-btn,
+        .fullscreen-btn,
+        .fps-select {
+            background: var(--surface);
+            border-color: var(--border-strong);
+            border-radius: var(--radius);
+        }
+
+        .back-btn:hover,
+        .fullscreen-btn:hover,
+        .fullscreen-btn:focus-visible {
+            background: var(--surface-3);
+            border-color: var(--text-3);
+        }
+
+        .fps-select:focus {
+            border-color: var(--accent);
+        }
+
+        /* ヘッダーの文字は折り返さない（幅が足りないときは操作の説明のほうを省略表示にする） */
+        .back-btn,
+        .title,
+        .camera-name,
+        .fullscreen-btn,
+        .connection-status,
+        .fps-label {
+            white-space: nowrap;
+        }
+
+        .header {
+            column-gap: 20px;
+        }
+
+        .header-left {
+            min-width: 0;
+        }
+
+        .drag-hint {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .fps-control {
+            flex-shrink: 0;
+        }
+
+        .status-dot,
+        .status-dot.warning,
+        .status-dot.error,
+        .camera-status,
+        .camera-status.warning,
+        .camera-status.error {
+            box-shadow: none;
+        }
+
+        .status-dot.error,
+        .camera-status.error {
+            background: var(--danger);
+        }
+
+        .camera-label,
+        .mode-badge,
+        .retry-counter,
+        .fullscreen-toast {
+            border-color: transparent;
+            border-radius: var(--radius-sm);
+        }
+
+        .camera-label {
+            font-weight: 500;
+        }
+
+        .retry-counter {
+            border-color: var(--warn);
+        }
+
+        .mode-badge.reduced {
+            border-color: var(--warn);
+        }
+
+        .remove-btn,
+        .control-btn,
+        .zoom-btn,
+        .retry-btn {
+            border-radius: var(--radius);
+        }
+
+        .remove-btn {
+            border-color: transparent;
+        }
+
+        .control-btn,
+        .zoom-btn {
+            border-color: transparent;
+        }
+
+        .control-btn:hover,
+        .zoom-btn:hover {
+            background: var(--surface-3);
+            border-color: transparent;
+        }
+
+        .control-btn svg,
+        .zoom-btn svg {
+            display: block;
+        }
+
+        .loading-text {
+            color: var(--text-2);
+        }
+
+        .loading-spinner {
+            border-top-color: var(--text-2);
+        }
+
+        .loading-bar::after {
+            background: var(--text-2);
+        }
+
+        .error-message {
+            border-color: var(--danger-border);
+            border-radius: var(--radius);
+        }
+
+        /* 狭い画面や小さいタイルでも文が細かく折り返さないよう、エラー表示は枠の幅いっぱいまで広げる */
+        .error-message {
+            width: max-content;
+            max-width: calc(100% - 16px);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            * {
+                animation-duration: 0.01ms !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+    
+</style>
 </head>
 <body>
     <div class="header" id="header">
         <div class="header-left">
-            <a href="index.html" class="back-btn">← BACK</a>
-            <div class="camera-name" id="cameraName">LOADING...</div>
+            <a href="index.html" class="back-btn">← 戻る</a>
+            <div class="camera-name" id="cameraName">読み込み中…</div>
         </div>
         <div class="status-controls">
             <div class="status-indicator">
                 <span class="status-dot" id="statusDot"></span>
-                <span id="statusText">CONNECTING</span>
+                <span id="statusText">接続中</span>
             </div>
             <div class="fps-control">
                 <span class="fps-label">FPS:</span>
@@ -457,20 +608,20 @@
     <div class="video-container" id="videoContainer">
         <div class="loading" id="loading">
             <div class="loading-spinner"></div>
-            <div class="loading-text">CONNECTING TO CAMERA...</div>
+            <div class="loading-text">カメラに接続しています…</div>
             <div class="loading-bar"></div>
         </div>
         <div class="error-message" id="errorMessage">
-            <div class="error-title">⚠ CONNECTION ERROR</div>
-            UNABLE TO LOAD CAMERA FEED
+            <div class="error-title">接続エラー</div>
+            映像を取得できません
             <div class="error-detail" id="errorDetail"></div>
-            <button class="retry-btn" id="retryBtn">RETRY CONNECTION</button>
+            <button class="retry-btn" id="retryBtn">今すぐ再接続</button>
         </div>
-        <img id="cameraImage" style="display: none;" alt="Camera Feed">
+        <img id="cameraImage" style="display: none;" alt="カメラ映像">
         
         <div class="controls-overlay">
-            <button class="control-btn" id="fullscreenBtn" title="全画面表示">⛶</button>
-            <button class="control-btn" id="zoomToggleBtn" title="ズーム">🔍</button>
+            <button class="control-btn" id="fullscreenBtn" title="全画面表示" aria-label="全画面表示">⛶</button>
+            <button class="control-btn" id="zoomToggleBtn" title="ズーム" aria-label="ズーム"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20"/></svg></button>
         </div>
 
         <div class="zoom-controls" id="zoomControls">
@@ -480,6 +631,7 @@
         </div>
     </div>
 
+    <script src="daily-limit.js"></script>
     <script src="camera-feed.js"></script>
     <script>
         const urlParams = new URLSearchParams(window.location.search);
@@ -538,7 +690,7 @@
             if (!feed) return;
             errorElement.classList.remove('show');
             loadingElement.style.display = 'block';
-            statusText.textContent = 'CONNECTING';
+            statusText.textContent = '接続中';
             feed.retryNow();
         });
 
@@ -661,22 +813,30 @@ function applyZoom() {
                 cameraImage.style.display = 'block';
             }
 
-            if (info.state === 'live') {
+            if (info.dailyLimit) {
+                // 1日のアクセス上限に達している（映像が残っていれば表示したまま、復旧を待つ）
+                statusDot.classList.add('error');
+                statusText.textContent = info.hasFrame ? `停止中 · ${DailyLimit.shortMessage()}` : 'エラー';
+                if (!info.hasFrame) {
+                    errorDetail.textContent = DailyLimit.message();
+                    showError();
+                }
+            } else if (info.state === 'live') {
                 errorElement.classList.remove('show');
                 statusText.textContent = info.mode === 'stream'
-                    ? `LIVE · STREAM ${info.fps}FPS${info.fpsReduced ? '（回線に合わせて自動調整中）' : ''}`
-                    : 'LIVE · SNAPSHOT';
+                    ? `受信中 · 動画 ${info.fps}FPS${info.fpsReduced ? '（回線に合わせて自動調整中）' : ''}`
+                    : `受信中 · 静止画（${Math.round(info.snapshotInterval / 1000)}秒ごと${info.slowed ? '・操作すると短くなります' : ''}）`;
             } else if (info.state === 'connecting') {
-                statusText.textContent = 'CONNECTING';
+                statusText.textContent = '接続中';
             } else if (info.state === 'warning') {
-                statusText.textContent = 'UNSTABLE';
+                statusText.textContent = '不安定';
             } else if (info.hasFrame) {
                 // 最後に取れた画像を残したまま再接続する
                 const last = new Date(info.lastFrameAt).toLocaleTimeString('ja-JP', { hour12: false });
-                statusText.textContent = `RECONNECTING #${info.failures} (LAST ${last})`;
+                statusText.textContent = `再接続中 ${info.failures}回目（最終 ${last}）`;
             } else {
-                statusText.textContent = 'ERROR';
-                errorDetail.textContent = `AUTO RECONNECTING #${info.failures}`;
+                statusText.textContent = 'エラー';
+                errorDetail.textContent = `自動で再接続しています（${info.failures}回目）`;
                 showError();
             }
         }
@@ -685,7 +845,7 @@ function applyZoom() {
             loadingElement.style.display = 'none';
             errorElement.classList.add('show');
             statusDot.classList.add('error');
-            statusText.textContent = 'ERROR';
+            statusText.textContent = 'エラー';
         }
 
         if (cameraId && authToken) {

@@ -3,38 +3,37 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>現場カメラリスト - ACCESS TERMINAL</title>
+    <title>現場カメラリスト</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="style.css">
     <link rel="manifest" href="/manifest.json">
     <link rel="apple-touch-icon" href="/android-chrome-192x192.png">
-    <meta name="theme-color" content="#e8e8e8">
+    <meta name="theme-color" content="#f2f4f7">
 </head>
 <body>
-    <div class="noise-bg"></div>
     <div class="container">
         <!-- ログイン画面 -->
         <div class="login-view" id="loginView">
             <div class="login-box">
                 <div class="terminal-header">
-                    <h1>CAMERA ACCESS</h1>
+                    <h1>現場カメラリスト</h1>
                 </div>
-                <p class="subtitle">Authentication Required</p>
+                <p class="subtitle">ログイン</p>
                 
                 <form id="loginForm">
                     <div class="input-group">
-                        <label for="loginId">User ID</label>
-                        <input type="text" id="loginId" placeholder="ENTER USER ID" required>
+                        <label for="loginId">ユーザーID</label>
+                        <input type="text" id="loginId" placeholder="ユーザーIDを入力" required>
                     </div>
                     <div class="input-group">
-                        <label for="loginPassword">Password</label>
-                        <input type="password" id="loginPassword" placeholder="ENTER PASSWORD" required>
+                        <label for="loginPassword">パスワード</label>
+                        <input type="password" id="loginPassword" placeholder="パスワードを入力" required>
                     </div>
                     <button type="submit" class="btn" id="loginBtn">
-                        <span>ACCESS</span>
+                        <span>ログイン</span>
                     </button>
-                    <p class="loading" id="loginLoading">AUTHENTICATING...</p>
-                    <p class="error" id="loginError">Authentication Failed</p>
+                    <p class="loading" id="loginLoading">確認しています…</p>
+                    <p class="error" id="loginError">ユーザーIDまたはパスワードが違います</p>
                 </form>
             </div>
         </div>
@@ -43,26 +42,26 @@
         <div class="sites-view" id="sitesView">
             <div class="header">
                 <div class="header-left">
-                    <h1>CAMERA DATABASE</h1>
-                    <div class="camera-count" id="cameraCount">0 CAMERAS</div>
+                    <h1>現場カメラリスト</h1>
+                    <div class="camera-count" id="cameraCount">0台</div>
                 </div>
                 <div class="header-actions">
                     <button class="logout-btn header-help-btn" id="headerHelpBtn" title="使い方ヘルプ">?</button>
-                    <button class="logout-btn" id="logoutBtn">LOGOUT</button>
+                    <button class="logout-btn" id="logoutBtn">ログアウト</button>
                 </div>
             </div>
             
             <div class="search-box">
-                <input type="search" id="searchInput" placeholder="SEARCH LOCATION...">
+                <input type="search" id="searchInput" placeholder="カメラ名で検索">
                 <button class="clear-search" id="clearSearch" style="display: none;">✕</button>
             </div>
 
             <div class="tabs">
                 <button class="tab active" data-tab="map">
-                    <span>MAP VIEW</span>
+                    <span>マップ</span>
                 </button>
                 <button class="tab" data-tab="list">
-                    <span>LIST VIEW</span>
+                    <span>リスト</span>
                 </button>
             </div>
 
@@ -70,23 +69,23 @@
                 <div class="map-view-container">
                     <div class="map-main">
                         <div class="map-mode-switch">
-                            <button class="mode-btn active" data-mode="openstreet">StreetMap</button>
-                            <button class="mode-btn" data-mode="cad">CAD View</button>
+                            <button class="mode-btn active" data-mode="openstreet">地図</button>
+                            <button class="mode-btn" data-mode="cad">平面図</button>
                         </div>
                         <div id="mapContainer"></div>
                         <div id="cadContainer" style="display: none;"></div>
                     </div>
                     <div class="map-sidebar">
                         <div class="sidebar-header">
-                            <h3>CAMERA LIST</h3>
+                            <h3>カメラ一覧</h3>
                             <div class="sidebar-selected-row">
-                                <div class="selected-count" id="sidebarSelectedCount">0 SELECTED</div>
-                                <button class="sidebar-clear-btn" id="sidebarClearBtn" style="display: none;">CLEAR</button>
+                                <div class="selected-count" id="sidebarSelectedCount">選択なし</div>
+                                <button class="sidebar-clear-btn" id="sidebarClearBtn" style="display: none;">選択を解除</button>
                             </div>
                         </div>
                         <div class="sidebar-list" id="sidebarList"></div>
                         <button class="sidebar-multiview-btn" id="sidebarMultiviewBtn" style="display: none;">
-                            VIEW SELECTED CAMERAS
+                            選択したカメラを表示
                         </button>
                     </div>
                 </div>
@@ -95,24 +94,24 @@
             <div class="tab-content" id="listTab">
                 <div class="sites-grid" id="sitesContainer"></div>
                 <div class="no-results" id="noResults" style="display: none;">
-                    NO MATCHING RECORDS
+                    該当するカメラがありません
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="toast" id="toast">COPIED TO CLIPBOARD</div>
+    <div class="toast" id="toast">コピーしました</div>
 
     <!-- AIヘルプアシスタント -->
     <button class="help-button" id="helpButton" type="button">?</button>
     <div class="help-panel" id="helpPanel">
         <div class="help-header">
-            <div class="help-title">AI HELP <span class="help-mode-badge" id="helpModeBadge" style="display: none;"></span></div>
+            <div class="help-title">ヘルプ <span class="help-mode-badge" id="helpModeBadge" style="display: none;"></span></div>
             <button class="help-close" id="helpClose">✕</button>
         </div>
         <div class="help-chat" id="helpChat">
             <div class="chat-message">
-                <div class="chat-avatar assistant-avatar">👾</div>
+                <div class="chat-avatar assistant-avatar">H</div>
                 <div class="chat-content">
                     <div class="chat-bubble assistant-bubble">
                         こんにちは！AI.Haradaです。
@@ -140,6 +139,7 @@
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="selection-store.js"></script>
+    <script src="daily-limit.js"></script>
     <script src="script.js"></script>
     <script src="help.js"></script>
 </body>
