@@ -20,10 +20,10 @@ const knowledgeBase = {
         answer: `**ログイン方法**
 
 1. 「User ID」と「Password」を入力
-2. 「ACCESS」をクリック
+2. 「ログイン」をクリック
 
 **うまくいかないとき:**
-- 「Authentication Failed」→ ID かパスワードが違います
+- 「User ID または Password が違います」→ 入力を確かめてください
 - 何度も失敗すると一時的に受け付けなくなります（1分間に10回まで）。1分待って再度お試しください`,
         actions: ['map', 'trouble']
     },
@@ -33,7 +33,7 @@ const knowledgeBase = {
         answer: `**マップの使い方**
 
 - ホイール／ピンチで拡大・縮小、ドラッグで移動
-- 📹 をクリックすると「+ SELECT」「OPEN CAMERA」
+- カメラのアイコンをクリックすると「+ SELECT」「OPEN CAMERA」
 - 拡大率が低いと同じ現場のカメラは数字入りの丸（グループ）にまとまります
 - 右の CAMERA LIST のカメラ名をクリックすると、その場所へ移動します
 - 選択中のカメラは緑の枠と ✓ で表示されます
@@ -51,7 +51,7 @@ const knowledgeBase = {
 - CAMERA LIST 上部の「**CLEAR**」で選択をすべて解除
 - 最大30台まで。選択はブラウザに保存され、戻ってきても残ります
 
-💬 ここで「新洲崎を全部選んで」「選択を解除して」と話しかけても操作できます`,
+ここで「新洲崎を全部選んで」「選択を解除して」と話しかけても操作できます`,
         actions: ['multiview', 'group']
     },
     multiview: {
@@ -95,13 +95,16 @@ const knowledgeBase = {
 
 **タイル右下:**
 - STREAM: 動画で受信中
-- SNAPSHOT: 静止画を順番に取得中（動画に対応していないカメラなど。正常です）
+- SNAPSHOT ○s: 静止画を○秒ごとに更新中（動画でつながらないカメラなど。正常です）。ふつうは1秒ごとです
 
 **右上の丸:**
 - 緑: 正常／黄: 不安定／赤: 接続できていない
 
 **「RECONNECTING #回数 · LAST 時刻」**
-最後に映った画像を表示したまま、自動で再接続しています（最大15秒おき）。「CONNECTION ERROR」の枠をクリックすると今すぐ再接続します`,
+最後に映った画像を表示したまま、自動で再接続しています（最大30秒おき。しばらく操作がないときは最大2分おき）。「CONNECTION ERROR」の枠をクリックすると今すぐ再接続します
+
+**「本日のアクセス上限に達しました」**
+サーバーの1日の利用上限に達しています。表示された時刻（日本では朝9時）を過ぎると自動で復帰します`,
         actions: ['trouble', 'multiview']
     },
     search: {
@@ -148,7 +151,7 @@ const knowledgeBase = {
         answer: `**カメラ単体の表示**
 
 - FPS（1秒あたりのコマ数）を右上で変更
-- 🔍: ズーム（ホイール・ドラッグで移動）
+- 虫めがねのボタン: ズーム（ホイール・ドラッグで移動）
 - ⛶: 全画面表示
 - つながらないときは「RETRY CONNECTION」
 - マルチビューでタイルをダブルクリックしても開けます
@@ -177,7 +180,7 @@ const knowledgeBase = {
 - 地図・図面で青い波紋と「ACTIVE」バッジ
 - CAMERA LIST でも強調表示
 
-💬「アクティブなカメラは？」と聞くと一覧で答えます`,
+「アクティブなカメラは？」と聞くと一覧で答えます`,
         actions: ['map', 'search']
     },
     fps: {
@@ -444,7 +447,7 @@ function escapeHtml(text) {
 
 function formatText(text) {
     return escapeHtml(text)
-        .replace(/\*\*(.+?)\*\*/g, '<strong style="color: #22c55e;">$1</strong>')
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
         .replace(/\n/g, '<br>');
 }
 
@@ -456,7 +459,7 @@ function addUserMessage(text) {
     const message = document.createElement('div');
     message.className = 'chat-message';
     message.innerHTML = `
-        <div class="chat-avatar user-avatar">👤</div>
+        <div class="chat-avatar user-avatar"></div>
         <div class="chat-content">
             <div class="chat-bubble user-bubble"></div>
         </div>
@@ -471,7 +474,7 @@ function addTypingIndicator() {
     typing.className = 'chat-message';
     typing.id = 'typingIndicator';
     typing.innerHTML = `
-        <div class="chat-avatar assistant-avatar">👾</div>
+        <div class="chat-avatar assistant-avatar">H</div>
         <div class="chat-content">
             <div class="typing-indicator">
                 <div class="typing-dot"></div>
@@ -512,7 +515,7 @@ function addAssistantMessage(text, topics, buttons, note) {
     const all = [...actionButtons, ...topicButtons];
 
     message.innerHTML = `
-        <div class="chat-avatar assistant-avatar">👾</div>
+        <div class="chat-avatar assistant-avatar">H</div>
         <div class="chat-content">
             <div class="chat-bubble assistant-bubble">${formatText(text)}${note ? `<div class="chat-note">${escapeHtml(note)}</div>` : ''}</div>
             ${all.length ? `<div class="quick-actions">${all.join('')}</div>` : ''}

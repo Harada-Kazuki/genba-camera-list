@@ -14,6 +14,8 @@ let mapNeedsFit = false;
 let focusCadCamera = null;
 
 const MAX_SELECTION = 30;
+// カメラの画像アイコンが設定されていないときに使うアイコン
+const CAMERA_ICON = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h7A2.5 2.5 0 0 1 16 6.5v2.3l3.7-2.2a.85.85 0 0 1 1.3.73v9.34a.85.85 0 0 1-1.3.73L16 15.2v2.3a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 4 17.5z"/></svg>';
 const MAP_VIEW_KEY = 'mapView';
 const MAP_MODE_KEY = 'mapMode';
 
@@ -190,28 +192,49 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
             body: JSON.stringify({ id, password })
         });
         
+        if (DailyLimit.isLimitResponse(response)) {
+            showLoginError(DailyLimit.message());
+            return;
+        }
+        if (response.status === 429) {
+            showLoginError('ログインの試行が続いたため、一時的に受け付けを止めています。1分ほど待ってからお試しください。');
+            return;
+        }
+        
         const data = await response.json();
         
         if (data.success) {
             saveToken(data.token);
-            await loadSites();
-            showSitesView();
+            if (await loadSites() === 'ok') {
+                showSitesView();
+            } else {
+                showLoginError(SERVER_ERROR_MESSAGE);
+            }
         } else {
-            errorElement.classList.add('show');
+            showLoginError('User ID または Password が違います');
             document.getElementById('loginPassword').value = '';
         }
     } catch (error) {
-        errorElement.textContent = 'SYSTEM ERROR';
-        errorElement.classList.add('show');
+        console.error('Login error:', error);
+        showLoginError(SERVER_ERROR_MESSAGE);
     } finally {
         loadingElement.classList.remove('show');
         loginBtn.disabled = false;
     }
 });
 
+const SERVER_ERROR_MESSAGE = 'サーバーに接続できませんでした。しばらくしてからもう一度お試しください。';
+
+function showLoginError(message) {
+    const errorElement = document.getElementById('loginError');
+    errorElement.textContent = message;
+    errorElement.classList.add('show');
+}
+
+// カメラ一覧を読み込む。結果は 'ok' / 'unauthorized'（ログインし直し）/ 'daily-limit' / 'error'
 async function loadSites() {
     const token = getToken();
-    if (!token) return false;
+    if (!token) return 'unauthorized';
 
     try {
         const response = await fetch('/api/sites', {
@@ -220,8 +243,9 @@ async function loadSites() {
 
         if (response.status === 401) {
             clearToken();
-            return false;
+            return 'unauthorized';
         }
+        if (DailyLimit.isLimitResponse(response)) return 'daily-limit';
 
         const data = await response.json();
         if (data.success) {
@@ -239,12 +263,12 @@ async function loadSites() {
             setupSitesView();
             renderSidebar();
             updateMultiViewButton();
-            return true;
+            return 'ok';
         }
-        return false;
+        return 'error';
     } catch (error) {
         console.error('Load sites error:', error);
-        return false;
+        return 'error';
     }
 }
 
@@ -632,7 +656,7 @@ function createSingleMarker(site) {
     
     const markerHtml = `
         <div class="custom-camera-marker ${isActive ? 'active-marker' : ''} ${isSelected(site.id) ? 'is-selected' : ''}" data-camera-id="${site.id}">
-            <div class="camera-marker-default">📹</div>
+            <div class="camera-marker-default">${CAMERA_ICON}</div>
             <div class="marker-selected-badge">✓</div>
             <div class="camera-label-marker">${site.name}</div>
             ${isActive ? '<div class="active-indicator">ACTIVE</div>' : ''}
@@ -1343,7 +1367,7 @@ function initCADView() {
         const shortName = site.name.includes('_') ? site.name.split('_').slice(1).join('_') : site.name;
         marker.innerHTML = `
             <div class="cad-marker-icon">
-                <div class="cad-camera-icon-default">📹</div>
+                <div class="cad-camera-icon-default">${CAMERA_ICON}</div>
                 <div class="marker-selected-badge">✓</div>
             </div>
             <div class="cad-marker-label"></div>
@@ -1511,13 +1535,15 @@ function initCADView() {
 (async function init() {
     const token = getToken();
     if (token) {
-        const success = await loadSites();
-        if (success) {
+        const result = await loadSites();
+        if (result === 'ok') {
             showSitesView();
             document.querySelector('.tab[data-tab="map"]').click();
         } else {
-            clearToken();
+            // サーバー側の一時的な不調ではログイン状態を消さない（復旧後に開き直せばそのまま使える）
             showLoginView();
+            if (result === 'daily-limit') showLoginError(DailyLimit.message());
+            else if (result === 'error') showLoginError(SERVER_ERROR_MESSAGE);
         }
     }
 })();

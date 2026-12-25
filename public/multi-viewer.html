@@ -3,9 +3,43 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>マルチビュー - ACCESS TERMINAL</title>
+    <title>マルチビュー - 現場カメラリスト</title>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&display=swap');
+        /* 映像画面の配色と書体。映像が主役なので、まわりは暗い無彩色にして色は状態表示だけに使う */
+        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+
+        :root {
+            color-scheme: dark;
+            --font: 'IBM Plex Sans', 'IBM Plex Sans JP', 'BIZ UDPGothic', 'Hiragino Sans', 'Yu Gothic UI', Meiryo, sans-serif;
+
+            --bg: #0d1013;
+            --surface: #171b20;
+            --surface-3: #262d35;
+            --scrim: rgba(13, 16, 19, 0.78);
+            --border: #2b333c;
+            --border-strong: #4a5663;
+            --text: #e8ebee;
+            --text-2: #a3adb8;
+            --text-3: #74808d;
+            --accent: #8ab8ec;
+
+            /* 状態: 緑=映っている / 黄=不安定・自動調整中 / 赤=つながらない */
+            --ok: #3ec97e;
+            --ok-soft: rgba(62, 201, 126, 0.16);
+            --warn: #f0b340;
+            --warn-soft: rgba(240, 179, 64, 0.16);
+            --danger: #f2716b;
+            --danger-soft: rgba(242, 113, 107, 0.12);
+            --danger-border: rgba(242, 113, 107, 0.45);
+            --danger-fill: #c2332e;
+            --danger-fill-hover: #a82b27;
+
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+            --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.45);
+            --shadow-lg: 0 14px 36px rgba(0, 0, 0, 0.55);
+            --radius-sm: 4px;
+            --radius: 6px;
+        }
 
         * {
             margin: 0;
@@ -14,9 +48,9 @@
         }
 
         body {
-            font-family: 'Orbitron', monospace;
-            background: #0a0a0a;
-            color: #e8e8e8;
+            font-family: var(--font);
+            background: var(--bg);
+            color: var(--text);
             height: 100vh;
             height: 100dvh;
             display: flex;
@@ -24,33 +58,9 @@
             overflow: hidden;
         }
 
-        body::before {
-            content: '';
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: repeating-linear-gradient(
-                0deg,
-                rgba(0, 0, 0, 0.15),
-                rgba(0, 0, 0, 0.15) 1px,
-                transparent 1px,
-                transparent 2px
-            );
-            pointer-events: none;
-            z-index: 10;
-            animation: scanline 10s linear infinite;
-        }
-
-        @keyframes scanline {
-            0% { transform: translateY(0); }
-            100% { transform: translateY(10px); }
-        }
-
         .header {
-            background: rgba(20, 20, 20, 0.95);
-            border-bottom: 2px solid #404040;
+            background: var(--scrim);
+            border-bottom: 2px solid var(--border);
             padding: 15px 25px;
             display: flex;
             justify-content: space-between;
@@ -69,40 +79,27 @@
         .back-btn {
             padding: 10px 20px;
             background: transparent;
-            color: #d4d4d4;
-            border: 1px solid #404040;
-            font-size: 11px;
+            color: var(--text);
+            border: 1px solid var(--border);
+            font-size: 13px;
             font-weight: 500;
             cursor: pointer;
             transition: all 0.3s;
-            font-family: 'Orbitron', monospace;
-            letter-spacing: 2px;
+            font-family: var(--font);
             text-decoration: none;
             display: inline-block;
         }
 
         .back-btn:hover {
-            border-color: #d4d4d4;
-            box-shadow: 0 0 10px rgba(212, 212, 212, 0.3);
-            background: rgba(212, 212, 212, 0.05);
+            border-color: var(--border-strong);
+            box-shadow: none;
+            background: var(--surface-3);
         }
 
         .title {
-            color: #d4d4d4;
+            color: var(--text);
             font-size: 16px;
-            font-weight: 700;
-            letter-spacing: 2px;
-            text-transform: uppercase;
-        }
-
-        .title::before {
-            content: '[ ';
-            color: #808080;
-        }
-
-        .title::after {
-            content: ' ]';
-            color: #808080;
+            font-weight: 600;
         }
 
         .fps-control {
@@ -112,68 +109,62 @@
         }
 
         .fps-label {
-            font-size: 11px;
-            color: #808080;
-            letter-spacing: 1px;
+            font-size: 13px;
+            color: var(--text-2);
         }
 
         .fps-select {
-            background: rgba(0, 0, 0, 0.5);
-            border: 1px solid #404040;
-            color: #d4d4d4;
+            background: rgba(0,0,0,0.5);
+            border: 1px solid var(--border);
+            color: var(--text);
             padding: 5px 10px;
-            font-family: 'Orbitron', monospace;
-            font-size: 11px;
+            font-family: var(--font);
+            font-size: 13px;
             cursor: pointer;
         }
 
         .fps-select:focus {
             outline: none;
-            border-color: #d4d4d4;
+            border-color: var(--border-strong);
         }
 
         /* 接続状態インジケーター追加 */
+
         .connection-status {
             display: flex;
             align-items: center;
             gap: 10px;
-            font-size: 10px;
-            color: #808080;
-            letter-spacing: 1px;
+            font-size: 12px;
+            color: var(--text-2);
         }
 
         .status-dot {
             width: 8px;
             height: 8px;
             border-radius: 50%;
-            background: #22c55e;
-            box-shadow: 0 0 10px #22c55e;
-            animation: pulse-dot 2s infinite;
+            background: var(--ok);
+            box-shadow: var(--shadow-sm);
         }
 
         .status-dot.warning {
-            background: #f59e0b;
-            box-shadow: 0 0 10px #f59e0b;
+            background: var(--warn);
+            box-shadow: var(--shadow-sm);
         }
 
         .status-dot.error {
-            background: #dc2626;
-            box-shadow: 0 0 10px #dc2626;
-        }
-
-        @keyframes pulse-dot {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.5; }
+            background: var(--danger-fill);
+            box-shadow: var(--shadow-sm);
         }
 
         /* 列数・段数・パネルの大きさは台数と画面サイズから JS で決める */
+
         .grid-container {
             flex: 1;
             min-height: 0;
             width: 100%;
             display: grid;
             gap: 2px;
-            background: #0a0a0a;
+            background: var(--bg);
             padding: 2px;
             justify-content: center;
             align-content: center;
@@ -185,18 +176,18 @@
             overflow: hidden;
             min-width: 0;
             min-height: 0;
-            border: 1px solid #404040;
+            border: 1px solid var(--border);
             cursor: grab;
         }
 
         /* ドラッグ＆ドロップで入れ替え */
+
         .camera-view.dragging {
             opacity: 0.35;
         }
 
         .camera-view.drop-target {
-            border-color: #22c55e;
-            box-shadow: inset 0 0 0 3px #22c55e;
+            border-color: var(--ok);
         }
 
         .camera-view.drop-target::after {
@@ -206,37 +197,34 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            background: rgba(34, 197, 94, 0.15);
-            color: #22c55e;
-            font-size: 14px;
-            font-weight: 700;
-            letter-spacing: 2px;
+            background: var(--ok-soft);
+            color: var(--ok);
+            font-size: 15px;
+            font-weight: 600;
             z-index: 6;
             pointer-events: none;
         }
 
         .drag-hint {
-            font-size: 9px;
-            color: #606060;
-            letter-spacing: 1px;
+            font-size: 12px;
+            color: var(--text-3);
         }
 
         .camera-label {
             position: absolute;
             top: 10px;
             left: 10px;
-            background: rgba(20, 20, 20, 0.95);
-            border: 1px solid #d4d4d4;
-            color: #d4d4d4;
+            background: var(--scrim);
+            border: 1px solid var(--border-strong);
+            color: var(--text);
             padding: 8px 15px;
-            font-size: 11px;
-            font-weight: 700;
-            letter-spacing: 2px;
-            text-transform: uppercase;
+            font-size: 13px;
+            font-weight: 600;
             z-index: 5;
         }
 
         /* カメラステータスインジケーター */
+
         .camera-status {
             position: absolute;
             top: 10px;
@@ -244,33 +232,32 @@
             width: 10px;
             height: 10px;
             border-radius: 50%;
-            background: #22c55e;
-            box-shadow: 0 0 10px #22c55e;
+            background: var(--ok);
+            box-shadow: var(--shadow-sm);
             z-index: 5;
-            animation: pulse-dot 2s infinite;
         }
 
         .camera-status.warning {
-            background: #f59e0b;
-            box-shadow: 0 0 10px #f59e0b;
+            background: var(--warn);
+            box-shadow: var(--shadow-sm);
         }
 
         .camera-status.error {
-            background: #dc2626;
-            box-shadow: 0 0 10px #dc2626;
+            background: var(--danger-fill);
+            box-shadow: var(--shadow-sm);
         }
 
         .remove-btn {
             position: absolute;
             top: 10px;
             right: 30px;
-            background: rgba(220, 38, 38, 0.9);
-            border: 1px solid #dc2626;
+            background: var(--danger-fill);
+            border: 1px solid var(--danger);
             color: #fff;
             width: 28px;
             height: 28px;
             font-size: 16px;
-            font-weight: 700;
+            font-weight: 600;
             cursor: pointer;
             transition: all 0.3s;
             z-index: 5;
@@ -287,8 +274,8 @@
         }
 
         .remove-btn:hover {
-            background: rgba(220, 38, 38, 1);
-            box-shadow: 0 0 10px rgba(220, 38, 38, 0.5);
+            background: var(--danger-fill);
+            box-shadow: none;
         }
 
         .camera-image {
@@ -299,6 +286,7 @@
         }
 
         /* 表示モード: パネル全体（端をカット）/ 引き伸ばし */
+
         .fit-cover .camera-image {
             object-fit: cover;
         }
@@ -321,24 +309,27 @@
         }
 
         .loading-text {
-            color: #d4d4d4;
-            font-size: 12px;
+            color: var(--text);
+            font-size: 13px;
             font-weight: 500;
-            letter-spacing: 2px;
-            text-transform: uppercase;
             margin-bottom: 15px;
             animation: blink 1s infinite;
         }
 
         @keyframes blink {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.3; }
+            0%, 100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.3;
+            }
         }
 
         .loading-bar {
             width: 150px;
             height: 2px;
-            background: #404040;
+            background: var(--surface-3);
             position: relative;
             overflow: hidden;
             margin: 0 auto;
@@ -351,13 +342,18 @@
             left: 0;
             width: 50%;
             height: 100%;
-            background: #d4d4d4;
+            background: var(--surface-3);
             animation: loading 1.5s infinite;
         }
 
         @keyframes loading {
-            0% { left: -50%; }
-            100% { left: 100%; }
+            0% {
+                left: -50%;
+            }
+
+            100% {
+                left: 100%;
+            }
         }
 
         .error-message {
@@ -365,15 +361,13 @@
             top: 50%;
             left: 50%;
             transform: translate(-50%, -50%);
-            background: rgba(220, 38, 38, 0.1);
-            border: 2px solid #dc2626;
-            color: #dc2626;
+            background: var(--danger-soft);
+            border: 2px solid var(--danger);
+            color: var(--danger);
             padding: 20px 25px;
-            font-size: 10px;
+            font-size: 12px;
             font-weight: 500;
             text-align: center;
-            letter-spacing: 1px;
-            text-transform: uppercase;
             display: none;
             max-width: 80%;
             cursor: pointer;
@@ -383,8 +377,8 @@
         .error-detail {
             display: inline-block;
             margin-top: 8px;
-            font-size: 9px;
-            color: #f87171;
+            font-size: 12px;
+            color: var(--danger);
         }
 
         .error-message.show {
@@ -392,17 +386,17 @@
         }
 
         /* 再接続中の表示（最後の画像は残したまま） */
+
         .retry-counter {
             position: absolute;
             bottom: 10px;
             left: 10px;
-            background: rgba(20, 20, 20, 0.95);
-            border: 1px solid #f59e0b;
-            color: #f59e0b;
+            background: var(--scrim);
+            border: 1px solid var(--warn);
+            color: var(--warn);
             padding: 5px 10px;
-            font-size: 9px;
-            font-weight: 700;
-            letter-spacing: 1px;
+            font-size: 12px;
+            font-weight: 600;
             z-index: 5;
             display: none;
         }
@@ -412,16 +406,16 @@
         }
 
         /* 取得方式（STREAM = 動画 / SNAPSHOT = 静止画） */
+
         .mode-badge {
             position: absolute;
             bottom: 10px;
             right: 10px;
-            background: rgba(20, 20, 20, 0.8);
-            border: 1px solid #404040;
-            color: #808080;
+            background: var(--scrim);
+            border: 1px solid var(--border);
+            color: var(--text-2);
             padding: 3px 8px;
-            font-size: 8px;
-            letter-spacing: 1px;
+            font-size: 11px;
             z-index: 5;
         }
 
@@ -430,19 +424,19 @@
         }
 
         /* 回線に合わせてフレームレートを自動で下げているカメラ */
+
         .mode-badge.reduced {
-            border-color: #f59e0b;
-            color: #f59e0b;
+            border-color: var(--warn);
+            color: var(--warn);
         }
 
         .fullscreen-btn {
             padding: 5px 12px;
             background: transparent;
-            color: #d4d4d4;
-            border: 1px solid #404040;
-            font-family: 'Orbitron', monospace;
-            font-size: 11px;
-            letter-spacing: 1px;
+            color: var(--text);
+            border: 1px solid var(--border);
+            font-family: var(--font);
+            font-size: 13px;
             cursor: pointer;
             transition: all 0.3s;
         }
@@ -450,8 +444,8 @@
         .fullscreen-btn:hover,
         .fullscreen-btn:focus-visible {
             outline: none;
-            border-color: #d4d4d4;
-            box-shadow: 0 0 10px rgba(212, 212, 212, 0.3);
+            border-color: var(--border-strong);
+            box-shadow: none;
         }
 
         .fullscreen-btn[hidden] {
@@ -459,6 +453,7 @@
         }
 
         /* 全画面: ヘッダーを隠して映像だけにする（画面の上端にマウスを持っていくと出る） */
+
         body.is-fullscreen .header {
             position: fixed;
             top: 0;
@@ -475,6 +470,7 @@
         }
 
         /* しばらくマウスを動かさなければカーソルも隠す */
+
         body.is-fullscreen.pointer-idle,
         body.is-fullscreen.pointer-idle .camera-view {
             cursor: none;
@@ -485,12 +481,11 @@
             top: 20px;
             left: 50%;
             transform: translateX(-50%);
-            background: rgba(20, 20, 20, 0.95);
-            border: 1px solid #d4d4d4;
-            color: #d4d4d4;
+            background: var(--scrim);
+            border: 1px solid var(--border-strong);
+            color: var(--text);
             padding: 10px 18px;
-            font-size: 11px;
-            letter-spacing: 1px;
+            font-size: 13px;
             z-index: 200;
             pointer-events: none;
             opacity: 0;
@@ -520,7 +515,7 @@
             }
 
             .title {
-                font-size: 12px;
+                font-size: 13px;
             }
 
             .drag-hint {
@@ -528,11 +523,161 @@
             }
 
             .camera-label {
-                font-size: 9px;
+                font-size: 12px;
                 padding: 6px 12px;
             }
         }
-    </style>
+
+        /* ---- 仕上げ: 色・線・角の丸みだけを決める（配置と大きさは上の定義のまま） ---- */
+
+        body {
+            -webkit-font-smoothing: antialiased;
+        }
+
+        :focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
+
+        .header {
+            background: var(--surface);
+            border-bottom-color: var(--border);
+        }
+
+        .back-btn,
+        .fullscreen-btn,
+        .fps-select {
+            background: var(--surface);
+            border-color: var(--border-strong);
+            border-radius: var(--radius);
+        }
+
+        .back-btn:hover,
+        .fullscreen-btn:hover,
+        .fullscreen-btn:focus-visible {
+            background: var(--surface-3);
+            border-color: var(--text-3);
+        }
+
+        .fps-select:focus {
+            border-color: var(--accent);
+        }
+
+        /* ヘッダーの文字は折り返さない（幅が足りないときは操作の説明のほうを省略表示にする） */
+        .back-btn,
+        .title,
+        .camera-name,
+        .fullscreen-btn,
+        .connection-status,
+        .fps-label {
+            white-space: nowrap;
+        }
+
+        .header {
+            column-gap: 20px;
+        }
+
+        .header-left {
+            min-width: 0;
+        }
+
+        .drag-hint {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .fps-control {
+            flex-shrink: 0;
+        }
+
+        .status-dot,
+        .status-dot.warning,
+        .status-dot.error,
+        .camera-status,
+        .camera-status.warning,
+        .camera-status.error {
+            box-shadow: none;
+        }
+
+        .status-dot.error,
+        .camera-status.error {
+            background: var(--danger);
+        }
+
+        .camera-label,
+        .mode-badge,
+        .retry-counter,
+        .fullscreen-toast {
+            border-color: transparent;
+            border-radius: var(--radius-sm);
+        }
+
+        .camera-label {
+            font-weight: 500;
+        }
+
+        .retry-counter {
+            border-color: var(--warn);
+        }
+
+        .mode-badge.reduced {
+            border-color: var(--warn);
+        }
+
+        .remove-btn,
+        .control-btn,
+        .zoom-btn,
+        .retry-btn {
+            border-radius: var(--radius);
+        }
+
+        .remove-btn {
+            border-color: transparent;
+        }
+
+        .control-btn,
+        .zoom-btn {
+            border-color: transparent;
+        }
+
+        .control-btn:hover,
+        .zoom-btn:hover {
+            background: var(--surface-3);
+            border-color: transparent;
+        }
+
+        .control-btn svg,
+        .zoom-btn svg {
+            display: block;
+        }
+
+        .loading-text {
+            color: var(--text-2);
+        }
+
+        .loading-spinner {
+            border-top-color: var(--text-2);
+        }
+
+        .loading-bar::after {
+            background: var(--text-2);
+        }
+
+        .error-message {
+            border-color: var(--danger-border);
+            border-radius: var(--radius);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            * {
+                animation-duration: 0.01ms !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+    
+</style>
 </head>
 <body>
     <div class="header">
@@ -573,6 +718,7 @@
     <div class="fullscreen-toast" id="fullscreenToast">画面の上端にマウスでメニュー ／ Esc か F キーで元に戻す</div>
 
     <script src="selection-store.js"></script>
+    <script src="daily-limit.js"></script>
     <script src="camera-feed.js"></script>
     <script>
         const urlParams = new URLSearchParams(window.location.search);
@@ -832,9 +978,14 @@
 
             if (info.state === 'live') {
                 const badge = view.querySelector('.mode-badge');
-                badge.textContent = info.mode === 'stream' ? `STREAM ${info.fps}FPS` : 'SNAPSHOT';
+                badge.textContent = info.mode === 'stream'
+                    ? `STREAM ${info.fps}FPS`
+                    : `SNAPSHOT ${Math.round(info.snapshotInterval / 1000)}s`;
                 badge.classList.toggle('reduced', !!info.fpsReduced);
-                badge.title = info.fpsReduced ? '回線が追いつかないため、このカメラだけフレームレートを下げています（安定したら自動で戻します）' : '';
+                badge.title = info.fpsReduced ? '回線が追いつかないため、このカメラだけフレームレートを下げています（安定したら自動で戻します）'
+                    : info.mode === 'stream' ? ''
+                    : info.slowed ? '静止画で取得しています。しばらく操作がないため更新の間隔を延ばしています（マウスを動かすと戻ります）'
+                    : '静止画で取得しています（動画でつながらないカメラ）';
             }
 
             statusEl.className = 'camera-status';
@@ -846,7 +997,19 @@
                 imageEl.classList.add('show');
             }
 
-            if (info.state === 'live' || info.state === 'connecting') {
+            if (info.dailyLimit) {
+                // 1日のアクセス上限に達している（映像が残っていれば表示したまま、復旧を待つ）
+                if (info.hasFrame) {
+                    errorEl.classList.remove('show');
+                    retryEl.textContent = `PAUSED · LAST ${formatTime(info.lastFrameAt)}`;
+                    retryEl.classList.add('show');
+                } else {
+                    loadingEl.style.display = 'none';
+                    retryEl.classList.remove('show');
+                    errorDetailEl.textContent = 'DAILY ACCESS LIMIT (CLICK TO RETRY NOW)';
+                    errorEl.classList.add('show');
+                }
+            } else if (info.state === 'live' || info.state === 'connecting') {
                 errorEl.classList.remove('show');
                 retryEl.classList.remove('show');
             } else if (info.hasFrame) {
@@ -868,7 +1031,10 @@
             const states = Array.from(cameras.values()).map(c => c.status);
 
             globalStatus.className = 'status-dot';
-            if (states.includes('error')) {
+            if (Array.from(cameras.values()).some(c => c.dailyLimit)) {
+                globalStatus.classList.add('error');
+                globalStatusText.textContent = DailyLimit.shortMessage();
+            } else if (states.includes('error')) {
                 globalStatus.classList.add('error');
                 globalStatusText.textContent = 'CONNECTION ISSUES';
             } else if (states.includes('warning')) {
@@ -916,7 +1082,7 @@
                 const view = createView(id, name);
                 gridContainer.appendChild(view);
 
-                const camera = { view, name, status: 'connecting', feed: null, aspect: null };
+                const camera = { view, name, status: 'connecting', dailyLimit: false, feed: null, aspect: null };
                 const imageEl = view.querySelector('.camera-image');
                 imageEl.addEventListener('load', () => {
                     if (camera.aspect || !imageEl.naturalHeight) return;
@@ -932,6 +1098,7 @@
                     onAuthError: goToLogin,
                     onStatus: (info) => {
                         camera.status = info.state;
+                        camera.dailyLimit = info.dailyLimit;
                         renderCameraStatus(view, info);
                         updateGlobalStatus();
                     }

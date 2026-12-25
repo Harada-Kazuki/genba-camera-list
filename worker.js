@@ -3,7 +3,7 @@ import { answerHelpQuestion, isHelpAiConfigured, helpAiModel, HelpInputError, An
 import { withCameraSettings } from './camera-settings.js';
 
 // コードの版（変更のたびに更新。/api/health で確認できる）
-const APP_RELEASE = '2026-09-29 shinsuzaki-name';
+const APP_RELEASE = '2026-12-25 snapshot-stream new-design';
 
 // HMAC鍵の生成はリクエストごとに行うと無駄なのでキャッシュする
 const hmacKeys = new Map();
@@ -106,6 +106,13 @@ const ALLOWED_IMAGE_SIZES = new Set(['320x180', '640x360', '1280x720', '320x240'
 const sizeUnsupportedHosts = new Set();
 
 const CAMERA_TIMEOUT = 7000;
+
+// 静止画の連続配信（/api/camera/snapshots）で1回の接続に流す枚数。
+// 無料プランは1リクエストからカメラへ取りに行けるのが50回までなので、それより少なくする
+const SNAPSHOT_STREAM_FRAMES = 40;
+const SNAPSHOT_STREAM_MAX_FRAMES = 45;
+const SNAPSHOT_BOUNDARY = 'frame';
+const textEncoder = new TextEncoder();
 
 function jsonResponse(status, body, securityHeaders, extraHeaders = {}) {
   return new Response(JSON.stringify(body), {
@@ -234,6 +241,73 @@ function isImageResponse(response) {
 
 function isStreamResponse(response) {
   return response.ok && (response.headers.get('Content-Type') || '').startsWith('multipart/');
+}
+
+// 静止画を1枚取得する。カメラが画像以外を返したら { failedStatus } を返す
+async function fetchSnapshot(camera) {
+  // 前の1枚でサイズ指定を受け付けないと分かったカメラは、指定なしで取り続ける
+  if (sizeUnsupportedHosts.has(camera.cameraHost)) camera.size = '';
+  const response = await fetchCameraWithSizeFallback(
+    camera,
+    size => `image.cgi?seq=${Math.random()}${size ? `&v=jpg:${size}` : ''}`,
+    isImageResponse
+  );
+  if (isImageResponse(response)) return response;
+  
+  console.error('Camera error:', camera.cameraId, response.status, response.headers.get('Content-Type'));
+  if (response.body) await response.body.cancel();
+  return { failedStatus: response.status };
+}
+
+// MJPEG と同じ形式（multipart）の1枚分
+async function snapshotPart(response) {
+  const image = new Uint8Array(await response.arrayBuffer());
+  const header = textEncoder.encode(
+    `--${SNAPSHOT_BOUNDARY}\r\nContent-Type: image/jpeg\r\nContent-Length: ${image.length}\r\n\r\n`
+  );
+  const part = new Uint8Array(header.length + image.length + 2);
+  part.set(header);
+  part.set(image, header.length);
+  part.set([13, 10], header.length + image.length);
+  return part;
+}
+
+// 静止画を intervalMs ごとに取りに行き、frames 枚流したら閉じる（続きはブラウザが接続し直す）。
+// 1枚ごとにブラウザがリクエストする方式に比べて、Worker のリクエスト数が frames 分の1になる
+function snapshotStream(camera, firstPart, frames, intervalMs) {
+  let sent = 0;
+  let cancelled = false;
+  let nextAt = Date.now() + intervalMs;
+  return new ReadableStream({
+    async pull(controller) {
+      try {
+        if (sent === 0) {
+          controller.enqueue(firstPart);
+        } else {
+          const wait = nextAt - Date.now();
+          if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
+          if (cancelled) return;
+          nextAt = Math.max(nextAt + intervalMs, Date.now());
+          
+          const response = await fetchSnapshot(camera);
+          if (response.failedStatus !== undefined) throw new Error(`Camera returned ${response.failedStatus}`);
+          const part = await snapshotPart(response);
+          if (cancelled) return;
+          controller.enqueue(part);
+        }
+        if (++sent >= frames) controller.close();
+      } catch (e) {
+        if (cancelled) return;
+        // 途中でカメラにつながらなくなったら切る（ブラウザ側が間隔をあけて接続し直す）
+        console.error('Snapshot stream error:', camera.cameraId, e.name, e.message);
+        controller.error(e);
+      }
+    },
+    // ブラウザが接続を切った（画面を閉じた・タブを裏に回した）ら、カメラへ取りに行くのをやめる
+    cancel() {
+      cancelled = true;
+    }
+  });
 }
 
 function cleanupRateLimits() {
@@ -551,21 +625,15 @@ export default {
         
         let imageResponse;
         try {
-          imageResponse = await fetchCameraWithSizeFallback(
-            camera,
-            size => `image.cgi?seq=${Math.random()}${size ? `&v=jpg:${size}` : ''}`,
-            isImageResponse
-          );
+          imageResponse = await fetchSnapshot(camera);
         } catch (fetchError) {
           return cameraFetchError(fetchError, camera.cameraId, securityHeaders);
         }
         
-        if (!isImageResponse(imageResponse)) {
-          console.error('Camera error:', camera.cameraId, imageResponse.status, imageResponse.headers.get('Content-Type'));
-          if (imageResponse.body) await imageResponse.body.cancel();
+        if (imageResponse.failedStatus !== undefined) {
           return jsonResponse(502, {
             error: 'Camera returned error',
-            status: imageResponse.status
+            status: imageResponse.failedStatus
           }, securityHeaders);
         }
         
@@ -581,6 +649,54 @@ export default {
         
       } catch (e) {
         console.error('Image API error:', e);
+        return jsonResponse(500, {
+          error: 'Internal server error',
+          message: 'Failed to process request'
+        }, securityHeaders);
+      }
+    }
+    
+    // 静止画の連続配信API
+    // 動画ストリームが使えないカメラ用。Worker が静止画を順に取りに行き、MJPEG と同じ形式で流す。
+    // 決まった枚数（X-Stream-Frames）を流したら閉じるので、ブラウザは続きを接続し直す
+    if (url.pathname === '/api/camera/snapshots' && request.method === 'GET') {
+      // 環境変数 SNAPSHOT_STREAM=off で無効化（ブラウザ側は1枚ずつ取得する方式に切り替わる）
+      if (env.SNAPSHOT_STREAM === 'off') {
+        return jsonResponse(501, { error: 'Snapshot streaming disabled' }, securityHeaders);
+      }
+      
+      try {
+        const camera = await resolveCamera(request, env, url, clientIP, 'snapshots', 120, securityHeaders);
+        if (camera.response) return camera.response;
+        
+        // 1枚あたりの間隔（ミリ秒）。1秒より短くはしない
+        const interval = Math.min(Math.max(parseInt(url.searchParams.get('interval'), 10) || 1000, 1000), 60000);
+        // 環境変数 SNAPSHOT_STREAM_FRAMES で1接続あたりの枚数を変えられる
+        const configured = parseInt(env.SNAPSHOT_STREAM_FRAMES, 10);
+        const frames = Math.min(Math.max(configured || SNAPSHOT_STREAM_FRAMES, 1), SNAPSHOT_STREAM_MAX_FRAMES);
+        
+        // 最初の1枚は応答を返す前に取り、カメラにつながらないときは通常のエラーとして返す
+        let first;
+        try {
+          first = await fetchSnapshot(camera);
+        } catch (fetchError) {
+          return cameraFetchError(fetchError, camera.cameraId, securityHeaders);
+        }
+        if (first.failedStatus !== undefined) {
+          return jsonResponse(502, { error: 'Camera returned error', status: first.failedStatus }, securityHeaders);
+        }
+        
+        return new Response(snapshotStream(camera, await snapshotPart(first), frames, interval), {
+          headers: {
+            'Content-Type': `multipart/x-mixed-replace; boundary=${SNAPSHOT_BOUNDARY}`,
+            'Cache-Control': 'no-store, no-transform',
+            'X-Stream-Frames': String(frames),
+            ...securityHeaders
+          }
+        });
+        
+      } catch (e) {
+        console.error('Snapshot stream API error:', e);
         return jsonResponse(500, {
           error: 'Internal server error',
           message: 'Failed to process request'
